@@ -109,7 +109,28 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
             complete+=1
     if market_ready:state["cursor"]+=len(selected)
     # Capture financial reports and ownership changes prospectively, no historical publication inference.
-    events=list(disclosures); source=Counter()
+    events=[e for e in disclosures if clock(now)-clock(e["published_at"])<=timedelta(days=7)]; source=Counter()
+    archive=state.setdefault("event_context_archive",{})
+    # Historical source input is separate from prospective registration. Its given first_seen
+    # is not proof of this system observing it then; measure only archival associations.
+    archived=state.setdefault("archival_event_seen",{})
+    hist_events=[]
+    for e in disclosures:
+        sym=e["symbol"];eid=key("archival",sym,e["id"])
+        if eid in archived or sym not in series:continue
+        seen=clock(e["first_seen"]).astimezone(TR).date().isoformat()
+        if (date.fromisoformat(today)-date.fromisoformat(seen)).days<35:continue
+        ix=next((i for i,x in enumerate(sessions) if x>seen),None)
+        if ix is None or ix+max(HORIZONS)>len(sessions):continue
+        marks=[]
+        for h in HORIZONS:
+            result=window(series[sym],market,sessions,ix,h)
+            for direction in (1,-1):
+                add(state.setdefault("archival_event_stats",{}),f"{e['family']}:H{h}:D{direction}",cohort(sym),sym,sessions[ix],result,direction)
+            marks.append({"horizon":h,"outcome":result})
+        archived[eid]=True
+        hist_events.append({"id":eid,"symbol":sym,"family":e["family"],"source_time":e["first_seen"],"marks":marks,"status":"ARCHIVAL_ASSOCIATION_ONLY"})
+
     fallback_budget=2
     for s in fund:
         try:
@@ -154,22 +175,31 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
                 registrations.append({"id":eid,"symbol":s,"family":p["family"],"tier":p["tier"],"materiality":p["materiality"],
                                       "registered":p["registered"],"attribution":"NOT_ESTABLISHED"})
             event_by_symbol.setdefault(s,[]).append(e)
+            context_id=key("context",s,e["id"])
+            archive.setdefault(context_id,{"symbol":s,"family":e["family"],"tier":e["tier"],
+                "published_at":e["published_at"],"first_seen":e["first_seen"]})
         except (ValueError,TypeError,KeyError):errors["invalid_event"]+=1
     shocks=[]
-    for s,f in f_latest.items():
-        if s not in low or not shock(f) or state["last_shock_day"].get(s)==d:continue
-        state["last_shock_day"][s]=d
-        # Local midnight is deliberately conservative: same-session news timestamp
-        # cannot prove intraday ordering from daily bars.
-        midnight=datetime.combine(date.fromisoformat(d),datetime.min.time(),tzinfo=TR)
-        candidates=event_by_symbol.get(s,[])
-        previous=[p for p in state["pending"].values() if p["symbol"]==s]
-        before={e["family"] for e in [*candidates,*previous] if clock(e["published_at"])<midnight and clock(e["first_seen"])<midnight}
-        retrospective={e["family"] for e in candidates if clock(e["published_at"])<midnight}
-        shocks.append({"symbol":s,"session":d,"index_excess_bps":round(f["excess"]*10000,2),"z":round(f["z"],2),
-                       "relative_turnover":round(f["turnover_ratio"],2),"prior_observed_families":sorted(before),
-                       "retrospective_leads":sorted(retrospective-before),"status":"CANDIDATE_CONTEXT" if before or retrospective else "CAUSE_UNKNOWN",
-                       "macro_market_proxy_bps":macro,"attribution":"NOT_ESTABLISHED"})
+    # Retrospective detection catches shocks between rotations, not just the latest day.
+    for i in range(max(61,len(sessions)-20),len(sessions)):
+        day=sessions[i]
+        feats={s:f for s in selected if s in series and (f:=features(series[s],market,sessions,i))}
+        c=cut([v["turnover"] for v in feats.values()])
+        if c is None:continue
+        for s,f in feats.items():
+            if f["turnover"]>c or not shock(f):continue
+            if state["last_shock_day"].get(s,"")>=day:continue
+            state["last_shock_day"][s]=day
+            midnight=datetime.combine(date.fromisoformat(day),datetime.min.time(),tzinfo=TR)
+            candidates=[e for e in archive.values() if e["symbol"]==s and midnight-timedelta(days=14)<=clock(e["published_at"])<midnight]
+            before={e["family"] for e in candidates if clock(e["first_seen"])<midnight}
+            retrospective={e["family"] for e in candidates}
+            shocks.append({"symbol":s,"session":day,"captured":iso(observed),"index_excess_bps":round(f["excess"]*10000,2),"z":round(f["z"],2),
+                           "relative_turnover":round(f["turnover_ratio"],2),"prior_observed_families":sorted(before),
+                           "retrospective_leads":sorted(retrospective-before),"status":"CANDIDATE_CONTEXT" if before or retrospective else "CAUSE_UNKNOWN",
+                           "attribution":"NOT_ESTABLISHED"})
+    for k,e in list(archive.items()):
+        if observed-clock(e["first_seen"])>timedelta(days=45):del archive[k]
     settled=settle(state,series,market,sessions,today)
     # State growth: finalized event hashes only within a window far longer than
     # any adapter's seven-day event lookback; no active registration removed.
@@ -207,12 +237,12 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
             "last_completed_session":d,"benchmark_ready":market_ready,"macro_market_proxy_bps":macro,"low_liquidity_proxy_count":len(low),"cross_section_reference_count":sum(s in f_latest for s in selected),
             "historical_issuers":len(state["historical"]),"historical_waiting":len(names)-len(state["historical"]),"new_historical_issuers":complete,"historical_shocks":sum(x["shocks"] for x in state["historical"].values()),
             "historical_nonshocks":sum(x["nonshocks"] for x in state["historical"].values()),"historical_catalog":[{"id":key(VERSION,r),**r} for r in rules()],
-            "all_market_screen_candidates":passing,"forward_repeated_candidates_research_only":forward_candidates,"historical_results":report_stats,"forward_results":forward,"matched_control_results":controls,
+            "all_market_screen_candidates":passing,"forward_repeated_candidates_research_only":forward_candidates,"historical_results":report_stats,"forward_results":forward,"matched_control_results":controls,"archival_event_results":{k:{b:summary(v) for b,v in parts.items()} for k,parts in state.get("archival_event_stats",{}).items()},
             "pending":len(state["pending"]),"source_counts":dict(source),"source_errors":dict(errors),"fundamental_ever":sum("last_fundamental" in x for x in coverage.values()),
             "price_ever":sum("last_price" in x for x in coverage.values()),"status":"PARTIAL_OR_STALE" if not market_ready or len(available)<.75*len(asked) else "PRICE_COHORT_READY",
             "authorized_feed":"INPUT_PRESENT" if disclosures else "NO_AUTHORIZED_EVENTS_OBSERVED","shocks":shocks,
             "research_only":True,"trade_authorized":False,"causality_proven":False}
-    return report,{"schema":VERSION,"asof":iso(observed),"registrations":registrations,"settled":settled,"shocks":shocks}
+    return report,{"schema":VERSION,"asof":iso(observed),"registrations":registrations,"settled":settled,"shocks":shocks,"archival_events":hist_events}
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--dir",default="out/fsi");p.add_argument("--authorized-disclosures");a=p.parse_args()
@@ -227,6 +257,6 @@ def main():
     report,receipt=run_cycle(state,roster(),now,sessions_for(now,state["anchor"]),disclosures=events)
     report["disclosure_status"]=disclosure_status
     persist(sp,state);persist(out/"latest.json",report);persist(out/"receipt.json",receipt)
-    print(json.dumps({k:v for k,v in report.items() if k not in ("historical_results","forward_results","matched_control_results","historical_catalog","shocks")},indent=2))
+    print(json.dumps({k:v for k,v in report.items() if k not in ("historical_results","forward_results","matched_control_results","archival_event_results","historical_catalog","shocks")},indent=2))
 
 if __name__=="__main__":main()

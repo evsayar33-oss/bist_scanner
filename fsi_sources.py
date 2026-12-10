@@ -61,7 +61,10 @@ def snapshot(ticker):
     """Only latest actually retrieved statements; fiscal date is NOT publication time."""
     import yfinance as yf
     t=yf.Ticker(ticker)
-    frames=[t.quarterly_income_stmt,t.quarterly_balance_sheet,t.quarterly_cashflow]
+    frames=[]
+    for name in ("quarterly_income_stmt","quarterly_balance_sheet","quarterly_cashflow"):
+        try:frames.append(getattr(t,name))
+        except Exception:continue
     metrics={}
     for frame in frames:
         if frame is None or frame.empty:continue
@@ -130,12 +133,21 @@ def news_events(sym, ticker, name, now):
     return found
 
 def authorized(path,now):
+    import json
+    from pathlib import Path
     result=[]
-    for sym,rows in load_disclosures(path,asof=clock(now)).items():
+    validated=load_disclosures(path,asof=clock(now))
+    raw=json.loads(Path(path).read_text())
+    extra={(r["ticker"],r["event_id"]):r for r in raw}
+    for sym,rows in validated.items():
         for r in rows:
-            if clock(now)-clock(r["published_at"])>timedelta(days=7):continue
+            metadata=extra[(sym,r["event_id"])]
+            # Only explicitly supplied same-currency comparable values, no invented amounts.
+            size=None
+            if metadata.get("amount_currency") and metadata.get("amount_currency")==metadata.get("denominator_currency"):
+                size=materiality(metadata.get("amount"),metadata.get("denominator"))
             result.append({"id":key("kap",r["event_id"]),"symbol":sym,"family":classify(r["category"]),"tier":"authorized_disclosure",
-                           "published_at":r["published_at"],"first_seen":r["first_seen"],"materiality":None})
+                           "published_at":r["published_at"],"first_seen":r["first_seen"],"materiality":size})
     return result
 
 def gdelt_news(sym,name,now):

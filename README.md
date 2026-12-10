@@ -92,3 +92,10 @@ gözlem anından itibaren toplar; tarihsel fiyat taraması temel olay
 backtest'i değildir. Şirket bazında ISR/ISIN geçmişi, lisanslı emir
 defteri, doğrulanmış sözleşme tutarları, kapsamlı makro sürprizleri ve
 istatistiksel çoklu test düzeltmeleri hâlen ayrı kanıt gerektirir.
+
+Yetkili arşiv girdisindeki eski olaylar ayrıca `ARCHIVAL_ASSOCIATION_ONLY`
+olarak incelenir. Varsa `amount`, `denominator`, `amount_currency`,
+`denominator_currency` alanları aynı para birimli maddi büyüklük ölçümü
+için kullanılır. Açıklamanın ekonomik içeriği ve tutar doğruluğu sağlayıcının
+sorumluluğundadır. Önceki 20 seanstaki şoklar dönüşüm sırasında yakalanır;
+sonradan bulunan haber ile önceden gözlenen olay ayrı tutulur.
