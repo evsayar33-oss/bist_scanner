@@ -1,0 +1,27 @@
+name: BIST Scanner CI
+on:
+  push:
+    branches: [main, 'fix/**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - run: |
+          python - <<'PY'
+          from datetime import datetime, timezone
+          from scanner import calendar
+          d=datetime(2026,12,10,12,tzinfo=timezone.utc)
+          assert d.date() in calendar(d)
+          PY
