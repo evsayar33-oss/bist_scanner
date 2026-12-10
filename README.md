@@ -99,3 +99,67 @@ olarak incelenir. Varsa `amount`, `denominator`, `amount_currency`,
 için kullanılır. Açıklamanın ekonomik içeriği ve tutar doğruluğu sağlayıcının
 sorumluluğundadır. Önceki 20 seanstaki şoklar dönüşüm sırasında yakalanır;
 sonradan bulunan haber ile önceden gözlenen olay ayrı tutulur.
+
+## FSI değerlendirme ve kaynak altyapısı V2 (`FSI_EVAL_2`)
+
+V1'in 30 takvim günlük blokta 30 ayrı seans gerektiren ulaşılamaz kabul
+koşulu kaldırıldı. Önceki ham toplamlara dokunulmadan yeni politika ile
+yeniden raporlanır. 70 bps temel maliyet varsayımı, 35/150 bps duyarlılık
+senaryoları; gerçek işlem maliyeti ölçülmüş değildir. Pozitif gün oranı
+raporlanır, asimetrik getiriler için zorunlu kural değildir.
+
+| Aşama | Seans | İhraççı | Ölçüm | Kapsam | Tek ihraççı üst sınırı |
+|---|---:|---:|---:|---:|---:|
+| Keşif | 20 | 8 | 30 | %80 | %30 |
+| Zaman/ihraççı holdout | 12 | 5 | 18 | %80 | %35 |
+| 30 takvim günü ileri blok | 8 | 5 | 12 | %80 | %35 |
+
+Bunlar araştırma tabanlarıdır, nihai istatistiksel ispat değildir. Uygun
+pozitif fiyat adayları ilk gerçek gözlemden sonraki seans için
+prospektif kayıt alır. İleri tekrar adayı için üç olgun pozitif blok,
+eşleştirilmiş kontrol üstünlüğü, toplam en az 12 ihraççı ve %25 yoğunlaşma
+sınırı gerekir. Eski V1 arşiv sonuçları V2 olarak yeniden etiketlenmez.
+Belirsiz örnek `INSUFFICIENT` olarak bekler. Negatif ölçüm ayrı `NO_PASS`.
+Blok bootstrap %90 aralığı, PBO/DSR için aynı ufuk ortak tarihli olay
+getirisi vekili (portföy Sharpe değildir), bağımsız zaman ve ihraççı
+holdout ile 5 seanslık lojistik ML kıyası eklenmiştir. Yeterli verisi
+olmayan hesap açıkça INSUFFICIENT; ACCEPT/LIVE yok.
+
+### Otomatik yetkili KAP hattı — işletim gereksinimi
+
+Resmi KAP REST servisinin sözleşme, IP yetkilendirmesi ve abonelik
+şartları vardır: https://www.kap.org.tr/tr/api/about/content-file/8a019492945fbe080194b26d8bed4873 .
+GitHub-hosted runner dinamik IP ile resmi beyaz listeyi garanti etmez.
+İzin alınmış sağlayıcı veya sabit IP'li yetkili aktarıcı, mevcut
+`BIST_DISCLOSURES_JSON` ile aynı şemada HTTPS JSON dizisi sunmalıdır.
+Bu, resmi KAP API'nin doğrudan adresi/şeması değildir.
+
+GitHub Actions Secrets:
+- `BIST_DISCLOSURES_FEED_URL`: Yetkili normalize JSON uç noktası.
+- `BIST_DISCLOSURES_FEED_TOKEN`: Bu uç noktanın Bearer erişim anahtarı.
+- İsteğe bağlı `BIST_DISCLOSURES_JSON`: doğrulanmış tarihsel arşiv.
+- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: isteğe bağlı bildirim.
+
+Satır: ticker (.IS), event_id, category (ASCII token), published_at
+(ISO 8601 zaman dilimli), source_url (resmi KAP bildirim adresi).
+Canlı alımda first_seen gerçek alım zamanı, arşiv için kaynak first_seen
+gerekir. En fazla 1000 satır / 512 KiB; anahtar ve ham açıklama public branch'e
+yazılmaz. Sınırlar açık durumla raporlanır; izin yoksa otomatik toplama
+yapılmaz. Yahoo/GDELT bağımsız haber adayıdır, KAP'ın yerine geçmez.
+Telegram yalnız tekrar eden ileri aday değişimi veya iki ardışık kritik
+kaynak sorunu için bildirim üretir. Başarısız gönderim sonraki turda
+yeniden denenir; dış hizmet ile Git push atomik değildir.
+
+### Regresyon ve yayın kontrolü
+
+`python -m unittest discover -s tests -v` — araştırma verisi olmayan,
+olumlu/olumsuz/asimetrik örnek, düşük çeşitlilik, eksik kontrol, yetkili
+kaynak geçici hata, yanlış URL ve deduplikasyon testleri. GitHub CI
+başarısı gerekir; yeni FSI çalışması ve state çıktısı ayrıca kontrol
+edilir. Sağlayıcı erişim hakkı ve gerçek Telegram teslimi mock testinden
+çıkarılamaz. API ücretsizliği veya tam veri kapsaması garanti değildir.
+
+PBO/DSR hizalaması için ayrı fırsat paneli birikir: veri ve ölçüm ufku
+geçerliyken sinyal yoksa nakit vekili sıfır, veri eksikse gözlem yoktur.
+Önceki fiyat kanıtları değiştirilmez. Aynı ufukta en az 36 hizalı,
+örtüşmesi azaltılmış tarih ve tarih başına en az 5 ihraççı gerekir.

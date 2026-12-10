@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: '19 5,10,15,20 * * 1-5'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['fsi*.py', '.github/workflows/fsi.yml']
 permissions:
   contents: write
 concurrency:
@@ -37,6 +40,8 @@ jobs:
       - name: Research and settle independently timed observations
         env:
           BIST_DISCLOSURES_JSON: ${{ secrets.BIST_DISCLOSURES_JSON }}
+          BIST_DISCLOSURES_FEED_URL: ${{ secrets.BIST_DISCLOSURES_FEED_URL }}
+          BIST_DISCLOSURES_FEED_TOKEN: ${{ secrets.BIST_DISCLOSURES_FEED_TOKEN }}
         run: |
           set -euo pipefail
           if test -n "${BIST_DISCLOSURES_JSON:-}"; then
@@ -49,6 +54,11 @@ jobs:
           else
             python fsi.py
           fi
+      - name: Notify only new evidence or sustained critical incidents
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python fsi_notify.py out/fsi
       - name: Persist only research aggregates and derived receipts
         run: |
           set -euo pipefail

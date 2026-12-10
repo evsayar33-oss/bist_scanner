@@ -87,19 +87,9 @@ def add(stats,name,split,sym,day,result,direction=1):
     row[0]+=1;row[1]=round(row[1]+raw,3);row[2]=round(row[2]+ex,3)
     item["issuers"][sym]=item["issuers"].get(sym,0)+1
 
-def summary(item):
-    days=list(item["days"].values()); n=sum(x[0] for x in days); iss=item["issuers"]
-    if not n:return {"marks":0,"missing":item["missing"],"status":"INSUFFICIENT"}
-    raw=[x[1]/x[0] for x in days]; excess=[x[2]/x[0] for x in days]
-    coverage=n/(n+item["missing"]); share=max(iss.values())/n
-    pos=sum(a>COSTS[-1] and b>COSTS[-1] for a,b in zip(raw,excess))/len(days)
-    eligible=len(days)>=30 and len(iss)>=15 and n>=60 and share<=.2 and coverage>=.9
-    return {"marks":n,"days":len(days),"issuers":len(iss),"coverage":round(coverage,4),
-            "max_issuer_share":round(share,4),"median_excess_bps":round(median(excess),2),
-            "net_bps_by_cost":{str(c):round(mean(raw)-c,2) for c in COSTS},
-            "excess_bps_by_cost":{str(c):round(mean(excess)-c,2) for c in COSTS},
-            "positive_day_fraction_stress":round(pos,4),
-            "status":"BROAD_SAMPLE_POSITIVE_SCREEN_ONLY" if eligible and mean(raw)>COSTS[-1] and mean(excess)>COSTS[-1] and pos>=.55 else ("NO_PASS" if eligible else "INSUFFICIENT")}
+def summary(item,split="development",control=False):
+    from fsi_validation import stats
+    return stats(item,split,control=control)
 
 def historical_scan(sym,rows,market,sessions,start,end,split_date,stats,liquidity_cutoffs=None):
     counts={"valid_days":0,"shocks":0,"nonshocks":0}; last={}
@@ -144,7 +134,7 @@ def register(state,e,now,signal_day,f=None,low=None):
     pending[eid]={"symbol":e["symbol"],"signal_day":signal_day,"registered":now.isoformat(),
         "published_at":published.isoformat(),"first_seen":seen.isoformat(),"tier":e["tier"],"family":e["family"],
         "rules":event_rules(e,f,low),"horizons":list(HORIZONS),"pre_event_shock":bool(f and shock(f)),
-        "materiality":e.get("materiality"),"attribution":"NOT_ESTABLISHED"}
+        "materiality":e.get("materiality"),"low_liquidity":low is True,"attribution":"NOT_ESTABLISHED"}
     return True
 
 def settle(state,series,market,sessions,today):
@@ -171,9 +161,28 @@ def settle(state,series,market,sessions,today):
                 if dedup in state.setdefault("settled_windows",{}):continue
                 state["settled_windows"][dedup]=end
                 for direction in (1,-1):
-                    add(state.setdefault("forward_stats",{}),f"{r}:H{h}:D{direction}",split,sym,end,result,direction)
-                    if result and control:
-                        add(state.setdefault("control_stats",{}),f"{r}:H{h}:D{direction}",split,sym,end,{"gross":result["gross"]-mean(control),"index":0},direction)
+                    rid=f"{r}:H{h}:D{direction}"
+                    add(state.setdefault("forward_stats",{}),rid,split,sym,end,result,direction)
+                    if result:
+                        breadth=state.setdefault("forward_breadth",{}).setdefault(rid,{})
+                        breadth[sym]=breadth.get(sym,0)+1
+                    if result:
+                        compare={"gross":result["gross"]-mean(control),"index":0} if control else None
+                        add(state.setdefault("control_stats",{}),rid,split,sym,end,compare,direction)
+            for pr in p.get("price_rules",[]):
+                if pr["horizon"]!=h:continue
+                rid="price:"+pr["id"]
+                direction=pr["direction"]
+                add(state.setdefault("forward_stats",{}),rid,split,sym,end,result,direction)
+                if result:
+                    breadth=state.setdefault("forward_breadth",{}).setdefault(rid,{})
+                    breadth[sym]=breadth.get(sym,0)+1
+                    add(state.setdefault("control_stats",{}),rid,split,sym,end,{"gross":result["gross"]-mean(control),"index":0} if control else None,direction)
+            if result and h==5 and p["tier"] in ("reported_snapshot","authorized_disclosure","news_lead"):
+                sample=key("ml",sym,sessions[ix])
+                state.setdefault("ml_samples",{}).setdefault(sample,{"symbol":sym,"entry":sessions[ix],"exit":end,
+                    "positive":int(result["gross"]-result["index"]>70),"tier":p["tier"],"materiality":p.get("materiality"),
+                    "pre_event_shock":p.get("pre_event_shock",False),"low_liquidity":p.get("low_liquidity",False)})
             receipts.append({"id":eid,"symbol":sym,"family":p["family"],"tier":p["tier"],"horizon":h,"entry":sessions[ix],"exit":end,
                 "outcome":result,"matched_control_count":len(control),"matched_control_difference_bps":round(result["gross"]-mean(control),2) if result and control else None,"status":"MEASURED" if result else "UNVERIFIED","attribution":"NOT_ESTABLISHED"})
             p["horizons"].remove(h)

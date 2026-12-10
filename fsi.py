@@ -8,6 +8,7 @@ import argparse, json, math, os, time
 
 from universe import roster
 from fsi_engine import *
+from fsi_validation import POLICY, pbo_dsr, ml_evaluation, build_panel
 from fsi_sources import daily, snapshot, snapshot_events, news_events, authorized, gdelt_news
 
 TR=ZoneInfo("Europe/Istanbul")
@@ -107,6 +108,13 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
             else:
                 state["historical"][s]={**counts,"status":"MEASURED","coverage":round(usable/len(expected),3)}
             complete+=1
+        panel=state.setdefault("pbo_panel",{})
+        panel_done=state.setdefault("pbo_panel_done",{})
+        for sym in selected:
+            if sym in panel_done or sym not in state["historical"] or sym not in series:continue
+            if sum(valid(series[sym].get(x)) for x in sessions if start<=x<=cutoff)<.8*sum(start<=x<=cutoff for x in sessions):continue
+            build_panel(sym,series[sym],market,sessions,start,cutoff,split,cutoffs,panel)
+            panel_done[sym]=True
     if market_ready:state["cursor"]+=len(selected)
     # Capture financial reports and ownership changes prospectively, no historical publication inference.
     events=[e for e in disclosures if clock(now)-clock(e["published_at"])<=timedelta(days=7)]; source=Counter()
@@ -146,14 +154,17 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
                 state["snapshots"][s]=merged;source["snapshot_ok"]+=1
                 coverage.setdefault(s,{})["last_fundamental"]=today
             else:source["snapshot_empty"]+=1
+            leads=[]
             try:
                 captured=clock_now().isoformat()
                 leads=news_loader(s,ticker,snap["name"],captured);events.extend(leads);source["news_query_ok"]+=1
-                if not leads and fallback_budget and snap["name"]:
-                    fallback_budget-=1
-                    if fallback_budget==0:time.sleep(5)
-                    events.extend(fallback_loader(s,snap["name"],clock_now().isoformat()));source["news_fallback_ok"]+=1
             except Exception as exc:errors["news_"+type(exc).__name__]+=1
+            if not leads and fallback_budget and snap["name"]:
+                fallback_budget-=1
+                if fallback_budget==0:time.sleep(5)
+                try:
+                    events.extend(fallback_loader(s,snap["name"],clock_now().isoformat()));source["news_fallback_ok"]+=1
+                except Exception as exc:errors["news_fallback_"+type(exc).__name__]+=1
         except Exception as exc:errors["fundamental_"+type(exc).__name__]+=1
     state["fund_cursor"]+=len(fund)
     state["source_status"]={"date":today,"errors":dict(errors),"counts":dict(source)}
@@ -179,6 +190,29 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
             archive.setdefault(context_id,{"symbol":s,"family":e["family"],"tier":e["tier"],
                 "published_at":e["published_at"],"first_seen":e["first_seen"]})
         except (ValueError,TypeError,KeyError):errors["invalid_event"]+=1
+    # A development-positive rule enters prospective observation even if an
+    # independent group is still too small. No retroactive entry or refitting.
+    active_price=[]
+    for r in rules():
+        rid=key(VERSION,r); parts=state["historical_stats"].get(rid,{})
+        dev=parts.get("development")
+        if not dev or summary(dev,"development")["status"]!="BROAD_SAMPLE_POSITIVE_SCREEN_ONLY":continue
+        if any(summary(parts[k],k)["status"]=="NO_PASS" for k in ("time_holdout","issuer_holdout") if k in parts):continue
+        active_price.append((rid,r))
+    for sym in sorted(low):
+        f=f_latest[sym]
+        active=[(rid,r) for rid,r in active_price if matches(r,f)]
+        if not active:continue
+        eid=key("price-prospective",sym,d)
+        if eid in state["event_seen"] or len(state["pending"])>=2500:continue
+        # At most one registration per actual priced session and issuer.
+        state["event_seen"][eid]=iso(observed)
+        peers=[q for q in selected if q!=sym and q in f_latest]
+        controls=sorted(peers,key=lambda q:abs(math.log(f_latest[q]["turnover"]/f["turnover"])))[:3]
+        state["pending"][eid]={"symbol":sym,"signal_day":obs_day,"registered":iso(observed),"published_at":iso(observed),"first_seen":iso(observed),
+            "tier":"market_proxy","family":"technical","rules":[],"price_rules":[{"id":rid,"horizon":r["horizon"],"direction":r["direction"]} for rid,r in active],
+            "horizons":sorted({r["horizon"] for _,r in active}),"controls":controls,"pre_event_shock":shock(f),"low_liquidity":True,"materiality":None,"attribution":"NOT_ESTABLISHED"}
+        registrations.append({"id":eid,"symbol":sym,"family":"technical","tier":"market_proxy","registered":iso(observed),"price_rules":[rid for rid,_ in active],"attribution":"NOT_ESTABLISHED"})
     shocks=[]
     # Retrospective detection catches shocks between rotations, not just the latest day.
     for i in range(max(61,len(sessions)-20),len(sessions)):
@@ -216,24 +250,38 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
                 if n<current_block-4 and n not in active_blocks:
                     dest=arch.setdefault(rid,{})
                     if block in dest:raise ValueError("archived block reopened")
-                    dest[block]=summary(item);del parts[block]
+                    dest[block]=summary(item,block,control=field=="control_stats");del parts[block]
     for k,v in list(state.get("settled_windows",{}).items()):
         if (date.fromisoformat(today)-date.fromisoformat(v)).days>120:del state["settled_windows"][k]
     report_stats={}
     for rid,parts in state["historical_stats"].items():
-        report_stats[rid]={k:summary(v) for k,v in parts.items()}
+        report_stats[rid]={k:summary(v,k) for k,v in parts.items()}
     # Discovery and both independent screens necessary; not an ACCEPT.
     passing=[rid for rid,v in report_stats.items() if all(v.get(k,{}).get("status")=="BROAD_SAMPLE_POSITIVE_SCREEN_ONLY" for k in ("development","time_holdout","issuer_holdout"))]
-    forward={k:{**state.get("forward_archive",{}).get(k,{}),**{b:summary(v) for b,v in parts.items()}} for k,parts in state["forward_stats"].items()}
-    controls={k:{**state.get("control_archive",{}).get(k,{}),**{b:summary(v) for b,v in parts.items()}} for k,parts in state["control_stats"].items()}
+    forward={k:{**state.get("forward_archive",{}).get(k,{}),**{b:summary(v,b) for b,v in parts.items()}} for k,parts in state["forward_stats"].items()}
+    controls={k:{**state.get("control_archive",{}).get(k,{}),**{b:summary(v,b,control=True) for b,v in parts.items()}} for k,parts in state["control_stats"].items()}
     forward_candidates=[]
+    # Keep archived V1 summaries readable, but do not count their legacy gate as V2 evidence.
+    awaiting=[]
+    for rid,v in report_stats.items():
+        if v.get("development",{}).get("status")=="BROAD_SAMPLE_POSITIVE_SCREEN_ONLY" and any(
+            v.get(k,{}).get("status","INSUFFICIENT")=="INSUFFICIENT" for k in ("issuer_holdout","time_holdout")):awaiting.append(rid)
     current_block=(date.fromisoformat(today)-date.fromisoformat(anchor)).days//30
     for rid,blocks in forward.items():
         passed=[b for b,v in blocks.items() if int(b.split("_")[1])<=current_block-2 and
-                v["status"]=="BROAD_SAMPLE_POSITIVE_SCREEN_ONLY" and controls.get(rid,{}).get(b,{}).get("status")=="BROAD_SAMPLE_POSITIVE_SCREEN_ONLY"]
-        if len(passed)>=3:forward_candidates.append(rid)
+                v.get("policy")==POLICY and v["status"]=="BROAD_SAMPLE_POSITIVE_SCREEN_ONLY" and controls.get(rid,{}).get(b,{}).get("policy")==POLICY and controls.get(rid,{}).get(b,{}).get("status")=="BROAD_SAMPLE_POSITIVE_SCREEN_ONLY"]
+        # Require three mature blocks not selected from a longer sequence of losing blocks.
+        measured=[v for b,v in blocks.items() if int(b.split("_")[1])<=current_block-2 and v.get("policy")==POLICY and v["status"]!="INSUFFICIENT"]
+        issuers=state.get("forward_breadth",{}).get(rid,{})
+        total=sum(issuers.values())
+        if len(passed)>=3 and len(passed)==len(measured) and len(issuers)>=12 and total and max(issuers.values())/total<=.25:forward_candidates.append(rid)
     # Keep full aggregate evidence in state, display only top-level coverage in latest.
-    report={"schema":VERSION,"asof":iso(observed),"universe_candidates":len(names),"asked":len(asked),"price_fresh":len(available),
+    catalog=[{"id":key(VERSION,r),**r} for r in rules()]
+    samples=state.setdefault("ml_samples",{})
+    if len(samples)>3000:
+        # Raw outcome receipts remain immutable.
+        for k in sorted(samples,key=lambda k:samples[k]["exit"])[:-3000]:del samples[k]
+    report={"evaluation_policy":POLICY,"pbo_dsr":pbo_dsr(state.get("pbo_panel",{}),catalog,net_aligned=True),"ml":ml_evaluation(samples),"screen_waiting_for_evidence":awaiting,"price_forward_rules_active":len(active_price),"schema":VERSION,"asof":iso(observed),"universe_candidates":len(names),"asked":len(asked),"price_fresh":len(available),
             "last_completed_session":d,"benchmark_ready":market_ready,"macro_market_proxy_bps":macro,"low_liquidity_proxy_count":len(low),"cross_section_reference_count":sum(s in f_latest for s in selected),
             "historical_issuers":len(state["historical"]),"historical_waiting":len(names)-len(state["historical"]),"new_historical_issuers":complete,"historical_shocks":sum(x["shocks"] for x in state["historical"].values()),
             "historical_nonshocks":sum(x["nonshocks"] for x in state["historical"].values()),"historical_catalog":[{"id":key(VERSION,r),**r} for r in rules()],
@@ -250,9 +298,10 @@ def main():
     out=Path(a.dir);out.mkdir(parents=True,exist_ok=True);sp=out/"state.json"
     state=json.loads(sp.read_text()) if sp.exists() else fresh_state(today)
     if state["version"]!=VERSION:raise ValueError("FSI schema mismatch")
-    events=[]; disclosure_status="AUTHORIZED_FEED_NOT_CONFIGURED"
+    from fsi_feed import configured_feed
+    events,disclosure_status=configured_feed(now)
     if a.authorized_disclosures:
-        try:events=authorized(a.authorized_disclosures,iso(now));disclosure_status="AUTHORIZED_INPUT_AVAILABLE"
+        try:events.extend(authorized(a.authorized_disclosures,iso(now)));disclosure_status="AUTHORIZED_INPUT_AVAILABLE" if disclosure_status=="AUTHORIZED_FEED_NOT_CONFIGURED" else disclosure_status
         except (ValueError,OSError,TypeError):disclosure_status="AUTHORIZED_INPUT_REJECTED"
     report,receipt=run_cycle(state,roster(),now,sessions_for(now,state["anchor"]),disclosures=events)
     report["disclosure_status"]=disclosure_status
