@@ -27,3 +27,10 @@ python scanner.py                            # yalnız uygun gerçek seans; out 
 ```
 
 GitHub Actions cron gecikebilir. Sistem uygun seans dışında kendi kendine kayıt üretmez; manuel çalışma da emri veya geriye dönük giriş oluşturmaz.
+
+## Geniş evren ve olay araştırması
+
+- `universe.txt`: eski BIST Orderflow'un sahip yedeğindeki tarihli anlık listelerin 565 kodluk birleşimi (son gözlem tarihi 1 Aralık 2026). Bu sayı aktif veya fiyatı doğrulanmış hisse sayısı değildir. Her tur en çok **24 hisse** + BIST 100. İlk 16 sıra adil dönüşümlüdür; kalan yerler sonuçlanacak gözlemlere, yetkili kaynakla doğrulanmış olaylara ve hacim/işlem tutarı düşük olan hisselere ayrılır. Aynı 565 hisse bir anda sorgulanmaz. Rapor `universe_candidates`, `asked_this_cycle`, `fresh_symbols`, `fresh_today_distinct` ve `ever_fresh_symbols` değerlerini ayrı gösterir.
+- **Fiyat olayı**: seans içi açılış boşluğu veya aynı saat dilimine göre TL işlem tutarı şoku, yalnız sığlık vekiline uyan hisselerde dondurulur. Fiyat örüntüsünün nedeni bilinmiyor. **Açıklama olayı** yalnızca izinli, zaman damgalı veri verilince ayrı sınıfta işlenir; fiyat örüntüsü KAP verisi değildir.
+- Olaydan sonra görülen ilk uygun sonraki açılış ile aynı seanstaki 60 dakika sonrası ölçülür; aynı zamanlı BIST 100 ve 35/70 baz puan model maliyeti kullanılır. Eksik mum veya endeks, başarısız işlem veya sıfır getiri diye yazılmaz. Sonuç simülasyon/işlem izni değil, olay sonrası gözlemdir; nedensellik göstermez.
+- Varsayılan KAP durumu `AUTHORIZED_FEED_NOT_CONFIGURED`; otomatik, izinsiz toplama yapılmaz. [KAP entegrasyon koşulları](https://www.kap.org.tr/tr/api/about/content-file/8a019492945fbe080194b26d8bed4873). Yetkili kurum/veri sağlayıcısı varsa `--authorized-disclosures` ile yerel JSON dizi veya Actions için isteğe bağlı `BIST_DISCLOSURES_JSON` secret. Her satır: `ticker` (.IS), `event_id`, `category`, timezone'lu `published_at` ve `first_seen`, doğrulanmış KAP `source_url`. Ham bildirim, kaynak bağlantısı, kategori ve yetki girdisi yayınlanmaz; yalnız ayrı türetilmiş yakalama/sonuç kanıtı saklanır. Tarih ve kimlik çelişkisi varsa giriş reddedilir, fiyat taraması sürebilir.
