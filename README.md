@@ -17,7 +17,7 @@ Yahoo 15 dakikalık **fiyat/hacim vekili** ve BIST 100 kullanılır. Hacim × ka
 3. En fazla 16 aktif aday. Kaydolduğu anda kural, veri konvansiyonu, 35/70 baz puan gidiş-dönüş maliyeti ve ileri ölçütler sabitlenir. Sadece kayıttan sonraki sinyal; fiilî gözlemden sonraki ilk uygun açılış, veri boşluğunda sonucunu bekle/reddet. Aynı hisse için örtüşen pencereler engellenir. Nakit ve aynı pencere BIST 100 ile kıyas; hisse sonuçları aynı gün birlikte ortalanır.
 4. Üç ayrı 30 günlük blokta, her blok en az 10 gün, 20 sonuç, %90 veri kapsamı, maliyet stresi altında pozitif sonuç ve kıyas farkı; ayrıca günlerin en az %60'ı her ikisinde de pozitif. Sonuç `DURABLE_CANDIDATE_RESEARCH_ONLY` olabilir: istatistiksel ispat veya kârlılık garantisi değil. Olgunlaşmış örnek koşulları tutmazsa ileri araştırma onaylanmaz. Keşif döngüsü, bir adayın kabulünü beklemeden başka kuralları dener. Katalog tükenirse tarama ve ileri ölçüm sürer; sahte yenilik veya sonsuz kombinasyon iddiası yok. Yeni hipotez ailesi ayrı sürüm ve izleme kaydı gerektirir.
 
-`research-state` yalnız türetilmiş özetler ve araştırma kayıtları. Geçici çıktı ve erişim parametreleri komitlenmez. Eski BIST Orderflow'un seans/tazelik koruma ilkesi ve Temel İşlem'in erken/kalıcı ayrımı uyarlandı. Eski emir, portföy ve pozisyon kodu taşınmadı.
+`research-state` yalnız türetilmiş özetler ve araştırma kayıtları. Yeni ölçüm/kayda özgü makbuzlar eklenir; aktif özetler günlük toplamlarla sınırlıdır. Geçici çıktı ve erişim parametreleri komitlenmez. Eski BIST Orderflow'un seans/tazelik koruma ilkesi ve Temel İşlem'in erken/kalıcı ayrımı uyarlandı. Eski emir, portföy ve pozisyon kodu taşınmadı.
 
 ```sh
 python -m pip install -r requirements.txt

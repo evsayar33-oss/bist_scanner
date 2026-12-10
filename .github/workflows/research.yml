@@ -45,6 +45,14 @@ jobs:
           git -C "$RUNNER_TEMP/store" config user.name 'github-actions[bot]'
           git -C "$RUNNER_TEMP/store" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C "$RUNNER_TEMP/store" add state.json latest.json
+          if test -f out/screen-receipt.json; then
+            yyyy_mm=$(date -u +%Y-%m)
+            path="receipts/$yyyy_mm/${GITHUB_RUN_ID}.json"
+            mkdir -p "$RUNNER_TEMP/store/receipts/$yyyy_mm"
+            test ! -e "$RUNNER_TEMP/store/$path" || exit 1
+            cp out/screen-receipt.json "$RUNNER_TEMP/store/$path"
+            git -C "$RUNNER_TEMP/store" add "$path"
+          fi
           if ! git -C "$RUNNER_TEMP/store" diff --cached --quiet; then
             git -C "$RUNNER_TEMP/store" commit -m "Research receipt ${GITHUB_RUN_ID}"
             git -C "$RUNNER_TEMP/store" push origin HEAD:refs/heads/research-state

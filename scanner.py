@@ -148,6 +148,19 @@ def history(rule, fs, bars, sessions, split):
     return [summarize(rows,misses[i]) for i,rows in enumerate(sets)]
 
 
+def block_summary(b):
+    days=b.get("days",{})
+    cooked=[[x[1]/x[0],x[2]/x[0],x[3]/x[0]] for x in days.values()]
+    n=sum(x[0] for x in days.values())
+    missing=b["missing"]
+    return dict(marks=n,days=len(cooked),missing=missing,
+                coverage=round(n/(n+missing),4) if n+missing else 0,
+                net=round(mean(x[0] for x in cooked),3) if cooked else None,
+                stressed=round(mean(x[1] for x in cooked),3) if cooked else None,
+                excess=round(mean(x[2] for x in cooked),3) if cooked else None,
+                positive_days=sum(x[1]>0 and x[2]>0 for x in cooked))
+
+
 def passes(x, days, n):
     return (x["days"]>=days and x["marks"]>=n and x["coverage"]>=GATE["coverage"]
             and x["stressed"]>0 and x["excess"]>0 and 5*x["positive_days"]>=3*x["days"])
@@ -164,6 +177,7 @@ def run(bars,sessions,now,state,budget=24,minimum_fresh=8,history_only=False):
            if bars[s] and timedelta(0)<=now-(max(bars[s])+BAR)<=BAR*2
            and local_day(max(bars[s]))==local_day(now)}
     candidates=state["candidates"]; pending=state["pending"]; ledger=state["trials"]
+    settled=[]
     # Settle immutable registrations before searching from newer observations.
     for pid,p in list(pending.items()):
         end=at(p["exit"])
@@ -172,13 +186,17 @@ def run(bars,sessions,now,state,budget=24,minimum_fresh=8,history_only=False):
         if obs is None and now<end+timedelta(days=3):continue
         c=candidates[p["id"]]; b=c["blocks"][p["block"]]
         if obs is None:b["missing"]+=1
-        else:b["rows"].append([str(local_day(end)),obs])
+        else:
+            totals=b.setdefault("days",{}).setdefault(str(local_day(end)),[0,0.,0.,0.])
+            for i,v in enumerate([1,*obs]):totals[i]+=v
+        settled.append({**p,"idempotence_key":pid,"outcome_bps":obs})
         del pending[pid]
     for id,c in candidates.items():
         if c.get("final"):continue
         for n,b in enumerate(c["blocks"]):
             if "result" not in b and now>=at(b["end"])+timedelta(days=3) and not any(p["id"]==id and p["block"]==n for p in pending.values()):
-                b["result"]=summarize(b.pop("rows"),b.pop("missing"))
+                b["result"]=block_summary(b)
+                b.pop("days",None);b.pop("missing")
                 if not passes(b["result"],GATE["min_days"],GATE["min_marks"]):
                     c["final"]="FORWARD_NOT_CONFIRMED";break
         if all("result" in b for b in c["blocks"]) and not c.get("final"):
@@ -188,7 +206,7 @@ def run(bars,sessions,now,state,budget=24,minimum_fresh=8,history_only=False):
     split=observed_days[-5] if len(observed_days)>=12 else None
     source_ready=len(fresh)>=minimum_fresh and INDEX in bars and any(
         timedelta(0)<=now-(t+BAR)<=BAR*2 and local_day(t)==local_day(now) for t in bars[INDEX])
-    found=[]
+    found=[]; tested=[]
     if (source_ready or history_only) and split and len(fs)>=8 and sum(bool(v) for v in fs.values())>=8:
         allr=list(designs())
         # Deterministic permutation; no repeated exact rule. At most one registration each cycle.
@@ -199,12 +217,13 @@ def run(bars,sessions,now,state,budget=24,minimum_fresh=8,history_only=False):
             ok=passes(d,5,12) and passes(v,3,7)
             label="SCREEN_PASS" if ok else ("SCREEN_NO_PASS" if d["marks"] and v["marks"] else "NO_MEASURED_CROSS_SPLIT")
             ledger.append([rid,label,i])
+            tested.append({"id":rid,"index":i,"rule":rule,"status":label,"discovery":d,"validation":v})
             state["screened_with_marks"]=state.get("screened_with_marks",0)+int(bool(d["marks"] and v["marks"]))
             if ok:found.append((v["excess"],rid,rule,d,v))
         if found and sum(not c.get("final") for c in candidates.values())<MAX_ACTIVE:
             _,rid,r,d,v=max(found,key=lambda z:z[0])
             candidates[rid]={"rule":r,"first_seen":stamp(now),"discovery":d,"validation":v,
-                "blocks":[{"end":stamp(now+timedelta(days=30*(i+1))),"rows":[],"missing":0} for i in range(3)]}
+                "blocks":[{"end":stamp(now+timedelta(days=30*(i+1))),"days":{},"missing":0} for i in range(3)]}
     alerts=[]
     # Stable watch presets label observations, not entries or validated strategies.
     for s,t in (fresh.items() if source_ready and not history_only else ()):
@@ -235,7 +254,7 @@ def run(bars,sessions,now,state,budget=24,minimum_fresh=8,history_only=False):
             "screened_with_marks_both_splits":state.get("screened_with_marks",0),"catalog_size":len(list(designs())),
             "active":sum(not c.get("final") for c in candidates.values()),"pending":len(pending),
             "forward_status":{k:c.get("final","IN_PROGRESS") for k,c in candidates.items()},
-            "paper_approved":False,"trade_authorized":False,"not_executable_returns":True}
+            "screen_receipts":tested,"settlement_receipts":settled,"paper_approved":False,"trade_authorized":False,"not_executable_returns":True}
 
 
 def main():
@@ -249,7 +268,8 @@ def main():
     state=json.loads(sp.read_text()) if sp.exists() else {"version":VERSION,"frontier":0,"trials":[],"candidates":{},"pending":{}}
     if state["version"]!=VERSION:raise ValueError("state version mismatch")
     bars=load(symbols+[INDEX],now,sessions)
-    report=run(bars,sessions,now,state,budget=min(max(a.budget,0),48),
+    observed=datetime.now(UTC)  # real post-download first-seen clock, not the scheduled/request clock
+    report=run(bars,sessions,observed,state,budget=min(max(a.budget,0),48),
                minimum_fresh=math.ceil(MIN_COVERAGE*len(symbols)),history_only=a.history_only)
     report["expected_symbols"]=len(symbols)
     report["status"]="SOURCE_READY" if report["source_ready"] else "SOURCE_PARTIAL_OR_STALE"
@@ -258,6 +278,11 @@ def main():
     if report["status"]!="SOURCE_READY":
         report["alerts"]=[]
     out.mkdir(parents=True,exist_ok=True)
+    trials=report.pop("screen_receipts"); settled=report.pop("settlement_receipts")
+    if trials or settled:
+        receipt={"observed_utc":report["observed_utc"],"source":SOURCE,"cost_bps":[COST_BPS,STRESS_BPS],
+                 "catalog_version":VERSION,"trials":trials,"settled":settled,"research_only":True}
+        (out/"screen-receipt.json").write_text(json.dumps(receipt,sort_keys=True,allow_nan=False,separators=(",",":"))+"\n")
     for path,obj in [(sp,state),(out/"latest.json",report)]:
         raw=json.dumps(obj,sort_keys=True,allow_nan=False,separators=(",",":"))+"\n"
         if len(raw.encode())>1_000_000:raise ValueError("research state budget")
