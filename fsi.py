@@ -139,7 +139,10 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
         archived[eid]=True
         hist_events.append({"id":eid,"symbol":sym,"family":e["family"],"source_time":e["first_seen"],"marks":marks,"status":"ARCHIVAL_ASSOCIATION_ONLY"})
 
-    fallback_budget=2
+    from urllib.error import HTTPError
+    cooldown=state.get("news_fallback_cooldown_until")
+    fallback_budget=0 if cooldown and clock(now)<clock(cooldown) else 2
+    if not fallback_budget:source["news_fallback_cooldown"]+=1
     for s in fund:
         try:
             snap,ticker=snapshot_loader(s)
@@ -164,6 +167,11 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
                 if fallback_budget==0:time.sleep(5)
                 try:
                     events.extend(fallback_loader(s,snap["name"],clock_now().isoformat()));source["news_fallback_ok"]+=1
+                except HTTPError as exc:
+                    errors["news_fallback_HTTP_"+str(exc.code)]+=1
+                    if exc.code in (403,429):
+                        state["news_fallback_cooldown_until"]=iso(clock_now()+timedelta(hours=12))
+                        fallback_budget=0
                 except Exception as exc:errors["news_fallback_"+type(exc).__name__]+=1
         except Exception as exc:errors["fundamental_"+type(exc).__name__]+=1
     state["fund_cursor"]+=len(fund)
@@ -262,10 +270,12 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
     controls={k:{**state.get("control_archive",{}).get(k,{}),**{b:summary(v,b,control=True) for b,v in parts.items()}} for k,parts in state["control_stats"].items()}
     forward_candidates=[]
     # Keep archived V1 summaries readable, but do not count their legacy gate as V2 evidence.
-    awaiting=[]
+    awaiting=[];mixed=[]
     for rid,v in report_stats.items():
-        if v.get("development",{}).get("status")=="BROAD_SAMPLE_POSITIVE_SCREEN_ONLY" and any(
-            v.get(k,{}).get("status","INSUFFICIENT")=="INSUFFICIENT" for k in ("issuer_holdout","time_holdout")):awaiting.append(rid)
+        if v.get("development",{}).get("status")=="BROAD_SAMPLE_POSITIVE_SCREEN_ONLY":
+            checks=[v.get(k,{}).get("status","INSUFFICIENT") for k in ("issuer_holdout","time_holdout")]
+            if "NO_PASS" in checks:mixed.append(rid)
+            elif "INSUFFICIENT" in checks:awaiting.append(rid)
     current_block=(date.fromisoformat(today)-date.fromisoformat(anchor)).days//30
     for rid,blocks in forward.items():
         passed=[b for b,v in blocks.items() if int(b.split("_")[1])<=current_block-2 and
@@ -281,7 +291,7 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
     if len(samples)>3000:
         # Raw outcome receipts remain immutable.
         for k in sorted(samples,key=lambda k:samples[k]["exit"])[:-3000]:del samples[k]
-    report={"evaluation_policy":POLICY,"pbo_dsr":pbo_dsr(state.get("pbo_panel",{}),catalog,net_aligned=True),"ml":ml_evaluation(samples),"screen_waiting_for_evidence":awaiting,"price_forward_rules_active":len(active_price),"schema":VERSION,"asof":iso(observed),"universe_candidates":len(names),"asked":len(asked),"price_fresh":len(available),
+    report={"evaluation_policy":POLICY,"pbo_dsr":pbo_dsr(state.get("pbo_panel",{}),catalog,net_aligned=True),"ml":ml_evaluation(samples),"screen_waiting_for_evidence":awaiting,"screen_mixed_or_failed_holdout":mixed,"price_forward_rules_active":len(active_price),"schema":VERSION,"asof":iso(observed),"universe_candidates":len(names),"asked":len(asked),"price_fresh":len(available),
             "last_completed_session":d,"benchmark_ready":market_ready,"macro_market_proxy_bps":macro,"low_liquidity_proxy_count":len(low),"cross_section_reference_count":sum(s in f_latest for s in selected),
             "historical_issuers":len(state["historical"]),"historical_waiting":len(names)-len(state["historical"]),"new_historical_issuers":complete,"historical_shocks":sum(x["shocks"] for x in state["historical"].values()),
             "historical_nonshocks":sum(x["nonshocks"] for x in state["historical"].values()),"historical_catalog":[{"id":key(VERSION,r),**r} for r in rules()],
