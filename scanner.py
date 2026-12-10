@@ -6,9 +6,12 @@ from hashlib import sha256
 from itertools import product
 import json
 import math
+import os
 from pathlib import Path
 from statistics import median, mean
 from zoneinfo import ZoneInfo
+from universe import plan, roster, MIN_PRIORITY, MAX_PRIORITY
+from event_context import load_disclosures, price_context, register_price_event
 
 UTC = timezone.utc
 TR = ZoneInfo("Europe/Istanbul")
@@ -171,7 +174,52 @@ def next_open(now):
     return floor+BAR  # strictly after actual first-seen timestamp
 
 
-def run(bars,sessions,now,state,budget=24,minimum_fresh=8,history_only=False):
+def event_cycle(bars, fs, fresh, sessions, now, state, disclosures, ready):
+    """Separate measured event windows from the strategy queue and trading."""
+    pending=state.setdefault("event_pending",{})
+    seen=state.setdefault("event_seen",{})
+    counts=state.setdefault("event_counts",{})
+    regs=[]; receipts=[]
+    for eid,p in list(pending.items()):
+        end,entry=at(p["exit"]),at(p["entry"])
+        if now<end+BAR:continue
+        obs=marks(bars.get(p["symbol"],{}),bars.get(INDEX,{}),entry,end)
+        if obs is None and now<end+timedelta(days=5):continue
+        receipts.append({**p,"id":eid,"net_stress_index_bps":obs,
+                         "status":"MARKED" if obs else "UNVERIFIED_WINDOW"})
+        counts["matched"]=counts.get("matched",0)+int(obs is not None)
+        counts["unverified"]=counts.get("unverified",0)+int(obs is None)
+        del pending[eid]
+    for eid,t in list(seen.items()):
+        if now-at(t)>timedelta(days=8) and eid not in pending:del seen[eid]
+    if not ready:return regs,receipts
+    entry=next_open(now);end=entry+BAR*4
+    if local_day(entry)!=local_day(end) or not continuous(entry,sessions) or not continuous(end,sessions):
+        return regs,receipts
+    for s,t in fresh.items():
+        f=fs.get(s,{}).get(t)
+        if not f or not MIN_PRIORITY <= f["baseline"] <= MAX_PRIORITY:continue
+        plans=[]
+        for ev in price_context(bars[s],asof=now):
+            e=register_price_event(s,ev,first_seen=now)
+            plans.append((e["id"],e["pattern"]))
+        # An authorized event is distinct from a price anomaly. It may be
+        # marked after a late/after-hours disclosure but never backdated.
+        for ev in disclosures.get(s,[]):
+            if timedelta(0)<=now-at(ev["published_at"])<=timedelta(days=4):
+                eid=key(["authorized_disclosure",s,ev["event_id"]])
+                plans.append((eid,"AUTHORIZED_DISCLOSURE"))
+        for eid,kind in plans:
+            if len(pending)>=120 or len(seen)>=1200 or eid in seen:continue
+            if any(p["symbol"]==s and p["kind"]==kind and at(p["exit"])>now for p in pending.values()):continue
+            r={"symbol":s,"first_seen":stamp(now),"entry":stamp(entry),"exit":stamp(end),
+               "kind":kind,"attribution":"NOT_ESTABLISHED","cost_bps":[COST_BPS,STRESS_BPS]}
+            pending[eid]=r;seen[eid]=stamp(now);regs.append({**r,"id":eid})
+            counts["registered"]=counts.get("registered",0)+1
+    return regs,receipts
+
+
+def run(bars,sessions,now,state,budget=24,minimum_fresh=8,history_only=False,disclosures=None):
     fs={s:features(v) for s,v in bars.items() if s!=INDEX}
     fresh={s:max(bars[s]) for s in fs
            if bars[s] and timedelta(0)<=now-(max(bars[s])+BAR)<=BAR*2
@@ -206,6 +254,8 @@ def run(bars,sessions,now,state,budget=24,minimum_fresh=8,history_only=False):
     split=observed_days[-5] if len(observed_days)>=12 else None
     source_ready=len(fresh)>=minimum_fresh and INDEX in bars and any(
         timedelta(0)<=now-(t+BAR)<=BAR*2 and local_day(t)==local_day(now) for t in bars[INDEX])
+    event_regs,event_marks=([],[]) if history_only else event_cycle(
+        bars,fs,fresh,sessions,now,state,disclosures or {},source_ready)
     found=[]; tested=[]
     if (source_ready or history_only) and split and len(fs)>=8 and sum(bool(v) for v in fs.values())>=8:
         allr=list(designs())
@@ -254,24 +304,60 @@ def run(bars,sessions,now,state,budget=24,minimum_fresh=8,history_only=False):
             "screened_with_marks_both_splits":state.get("screened_with_marks",0),"catalog_size":len(list(designs())),
             "active":sum(not c.get("final") for c in candidates.values()),"pending":len(pending),
             "forward_status":{k:c.get("final","IN_PROGRESS") for k,c in candidates.items()},
-            "screen_receipts":tested,"settlement_receipts":settled,"paper_approved":False,"trade_authorized":False,"not_executable_returns":True}
+            "screen_receipts":tested,"settlement_receipts":settled,
+            "event_registrations":event_regs,"event_marks":event_marks,"paper_approved":False,"trade_authorized":False,"not_executable_returns":True}
 
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--dir",default="out");p.add_argument("--budget",type=int,default=24)
     p.add_argument("--history-only",action="store_true",help="Local read-only source smoke outside session")
+    p.add_argument("--authorized-disclosures",default=os.getenv("BIST_DISCLOSURES_FILE"))
+    p.add_argument("--rotation-offset",type=int,default=None,help="read-only smoke cohort offset")
     a=p.parse_args();now=datetime.now(UTC);sessions=calendar(now);today=sessions.get(local_day(now))
     if not a.history_only and (not today or not today[0]+BAR<=now<=today[1]+timedelta(minutes=30)):
         print("OUTSIDE_BIST_SESSION: no writes or provider calls");return
-    symbols=[line.strip()+".IS" for line in Path("universe.txt").read_text().splitlines() if line.strip() and not line.startswith("#")]
+    names=roster()
     out=Path(a.dir);sp=out/"state.json"
     state=json.loads(sp.read_text()) if sp.exists() else {"version":VERSION,"frontier":0,"trials":[],"candidates":{},"pending":{}}
     if state["version"]!=VERSION:raise ValueError("state version mismatch")
+    disclosures={}
+    disclosure_status="AUTHORIZED_FEED_NOT_CONFIGURED"
+    if a.authorized_disclosures:
+        try:
+            disclosures=load_disclosures(a.authorized_disclosures,asof=now)
+            disclosure_status="AUTHORIZED_INPUT_AVAILABLE" if disclosures else "AUTHORIZED_INPUT_NO_EVENTS"
+        except (OSError,ValueError,TypeError):
+            disclosure_status="AUTHORIZED_INPUT_REJECTED"
+    seen=state.setdefault("universe_seen",{})
+    scheduled=list(state["pending"].values())+list(state.get("event_pending",{}).values())
+    due=[p["symbol"] for p in sorted(scheduled,key=lambda p:p["exit"]) if at(p["exit"])+BAR<=now]
+    hot=[s for s,rows in disclosures.items() if any(now-at(e["published_at"])<=timedelta(days=4) for e in rows)]
+    if a.rotation_offset is not None and not a.history_only:p.error("rotation-offset requires history-only")
+    start=a.rotation_offset if a.rotation_offset is not None else state.get("universe_cursor",0)
+    symbols,cursor=plan(names,start,seen,due,hot)
     bars=load(symbols+[INDEX],now,sessions)
     observed=datetime.now(UTC)  # real post-download first-seen clock, not the scheduled/request clock
     report=run(bars,sessions,observed,state,budget=min(max(a.budget,0),48),
-               minimum_fresh=math.ceil(MIN_COVERAGE*len(symbols)),history_only=a.history_only)
+               minimum_fresh=math.ceil(MIN_COVERAGE*len(symbols)),history_only=a.history_only,disclosures=disclosures)
+    if INDEX in bars:
+        state["universe_cursor"]=cursor
+    for sym in symbols:
+        meta=seen.setdefault(sym,{})
+        meta["checked"]=stamp(observed)
+        if sym in bars:
+            recent=features(bars[sym])
+            if recent:meta["median_tl"]=round(recent[max(recent)]["baseline"])
+            latest=max(bars[sym])
+            if local_day(latest)==local_day(observed) and timedelta(0)<=observed-(latest+BAR)<=BAR*2:
+                meta["last_fresh"]=stamp(latest)
+    report["universe_candidates"]=len(names)
+    report["asked_this_cycle"]=len(symbols)
+    report["ever_fresh_symbols"]=sum(bool(v.get("last_fresh")) for v in seen.values())
+    report["fresh_today_distinct"]=sum(bool(v.get("last_fresh") and local_day(at(v["last_fresh"]))==local_day(observed)) for v in seen.values())
     report["expected_symbols"]=len(symbols)
+    report["disclosure_status"]=disclosure_status
+    report["event_counts"]=state.get("event_counts",{})
+    report["event_pending"]=len(state.get("event_pending",{}))
     report["status"]="SOURCE_READY" if report["source_ready"] else "SOURCE_PARTIAL_OR_STALE"
     if a.history_only:
         print(json.dumps(report,indent=2));return
@@ -279,9 +365,11 @@ def main():
         report["alerts"]=[]
     out.mkdir(parents=True,exist_ok=True)
     trials=report.pop("screen_receipts"); settled=report.pop("settlement_receipts")
-    if trials or settled:
+    event_regs=report.pop("event_registrations"); event_marks=report.pop("event_marks")
+    if trials or settled or event_regs or event_marks:
         receipt={"observed_utc":report["observed_utc"],"source":SOURCE,"cost_bps":[COST_BPS,STRESS_BPS],
-                 "catalog_version":VERSION,"trials":trials,"settled":settled,"research_only":True}
+                 "catalog_version":VERSION,"trials":trials,"settled":settled,
+                 "event_registrations":event_regs,"event_marks":event_marks,"research_only":True}
         (out/"screen-receipt.json").write_text(json.dumps(receipt,sort_keys=True,allow_nan=False,separators=(",",":"))+"\n")
     for path,obj in [(sp,state),(out/"latest.json",report)]:
         raw=json.dumps(obj,sort_keys=True,allow_nan=False,separators=(",",":"))+"\n"

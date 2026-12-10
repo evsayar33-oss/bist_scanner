@@ -36,7 +36,20 @@ jobs:
             git -C "$RUNNER_TEMP/store" switch --orphan bist-scanner-state
           fi
       - name: Scan and settle strictly dated evidence
-        run: python scanner.py
+        env:
+          BIST_DISCLOSURES_JSON: ${{ secrets.BIST_DISCLOSURES_JSON }}
+        run: |
+          set -euo pipefail
+          if test -n "${BIST_DISCLOSURES_JSON:-}"; then
+            umask 077
+            input=$(mktemp "$RUNNER_TEMP/bist-events.XXXXXX")
+            trap 'rm -f -- "$input"' EXIT
+            printf '%s' "$BIST_DISCLOSURES_JSON" > "$input"
+            unset BIST_DISCLOSURES_JSON
+            python scanner.py --authorized-disclosures "$input"
+          else
+            python scanner.py
+          fi
       - name: Publish only derived research evidence
         run: |
           set -euo pipefail
