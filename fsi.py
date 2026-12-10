@@ -1,0 +1,262 @@
+"""Bounded daily BIST research with a separate durable state and explicit gaps."""
+from datetime import datetime, timezone, timedelta, date
+from pathlib import Path
+from collections import Counter
+from statistics import median
+from zoneinfo import ZoneInfo
+import argparse, json, math, os, time
+
+from universe import roster
+from fsi_engine import *
+from fsi_sources import daily, snapshot, snapshot_events, news_events, authorized, gdelt_news
+
+TR=ZoneInfo("Europe/Istanbul")
+BATCH=40
+FUND_BATCH=10
+MAX_STATE=15_000_000
+
+def iso(t):return t.isoformat()
+
+def fresh_state(today):
+    return {"version":VERSION,"anchor":today,"cursor":0,"fund_cursor":0,"historical":{},"historical_stats":{},
+            "snapshots":{},"event_seen":{},"pending":{},"forward_stats":{},"control_stats":{},"last_shock_day":{},
+            "coverage":{},"source_status":{}}
+
+def sessions_for(now,anchor):
+    import exchange_calendars as xc
+    cal=xc.get_calendar("XIST")
+    start=min(date.fromisoformat(anchor)-timedelta(days=850),now.date()-timedelta(days=850))
+    ss=cal.sessions_in_range(start,now.date())
+    # Exclude today's bar even after close to avoid incomplete provider corrections.
+    return [x.date().isoformat() for x in ss if x.date()<now.astimezone(TR).date()]
+
+def rotate(names,cursor,n):
+    return [names[(cursor+i)%len(names)] for i in range(min(n,len(names)))]
+
+def persist(path,obj):
+    raw=json.dumps(obj,sort_keys=True,allow_nan=False,separators=(",",":"))
+    if len(raw.encode())>MAX_STATE:raise ValueError("FSI_STATE_CAPACITY: checkpoint preserved; no evidence silently deleted")
+    tmp=path.with_suffix(".tmp");tmp.write_text(raw+"\n");tmp.replace(path)
+
+def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapshot,news_loader=news_events,disclosures=(),fallback_loader=gdelt_news,clock_now=lambda:datetime.now(timezone.utc)):
+    today=now.astimezone(TR).date().isoformat()
+    anchor=state["anchor"]; cutoff=(date.fromisoformat(anchor)-timedelta(days=1)).isoformat()
+    start=(date.fromisoformat(anchor)-timedelta(days=730)).isoformat()
+    split=(date.fromisoformat(anchor)-timedelta(days=180)).isoformat()
+    selected=rotate(names,state["cursor"],BATCH)
+    fund=rotate(names,state["fund_cursor"],FUND_BATCH)
+    event_symbols=[e["symbol"] for e in disclosures if e["symbol"] in names]
+    # Fair base rotation plus a bounded queue for due observations and their controls.
+    pending=list(state["pending"].values())
+    pending.sort(key=lambda p:p["signal_day"])
+    due=[]
+    for p in pending:
+        for s in [p["symbol"],*p.get("controls",[])]:
+            if s not in due and s not in selected and s not in fund:due.append(s)
+    extra=list(dict.fromkeys(event_symbols+due))[:24]
+    asked=list(dict.fromkeys(selected+fund+extra))
+    errors=Counter()
+    try: series=price_loader(asked+[INDEX,"TRY=X","GC=F","CL=F"])
+    except Exception as exc:
+        series={};errors["price_"+type(exc).__name__]+=1
+    market=series.get(INDEX,{})
+    d=sessions[-1] if sessions else None
+    market_ready=bool(d and valid(market.get(d)))
+    macro={}
+    if len(sessions)>1:
+        prev=sessions[-2]
+        for sym in ("TRY=X","GC=F","CL=F"):
+            a,b=series.get(sym,{}).get(prev),series.get(sym,{}).get(d)
+            if valid(a) and valid(b):macro[sym]=round(10000*(b[3]/a[3]-1),2)
+    available={s for s in asked if d and valid(series.get(s,{}).get(d))}
+    f_latest={s:f for s in available if (f:=features(series[s],market,sessions,len(sessions)-1))}
+    # Same-run cross-sectional percentile, not actual order-book depth or whole-market percentile.
+    def cut(values):
+        v=sorted(values)
+        return v[max(0,math.ceil(len(v)*.35)-1)] if len(v)>=12 else None
+    threshold=cut([v["turnover"] for s,v in f_latest.items() if s in selected])
+    low={s for s,v in f_latest.items() if threshold is not None and v["turnover"]<=threshold}
+    coverage=state["coverage"]
+    for s in asked:
+        item=coverage.setdefault(s,{})
+        item["checked"]=today
+        if s in available:item["last_price"]=d
+    # Historical archive bounds are fixed at inception. Each issuer enters once;
+    # same cohort cutoff is computed with prior volumes only.
+    todo=[s for s in selected if s not in state["historical"] and s in series]
+    complete=0
+    if market_ready:
+        cutoffs={}
+        for i,day in enumerate(sessions):
+            if not start<=day<=cutoff or i<61:continue
+            vals=[]
+            for s in selected:
+                rows=series.get(s,{})
+                hist=[rows[x] for x in sessions[i-60:i] if valid(rows.get(x))]
+                if len(hist)>=48:vals.append(median(r[3]*r[4] for r in hist))
+            c=cut([x for x in vals if x>0])
+            if c is not None:cutoffs[day]=c
+        for s in todo:
+            rows=series[s]
+            expected=[x for x in sessions if start<=x<=cutoff]
+            usable=sum(valid(rows.get(x)) and valid(market.get(x)) for x in expected)
+            if not expected or usable/len(expected)<.8:continue
+            counts=historical_scan(s,rows,market,sessions,start,cutoff,split,state["historical_stats"],cutoffs)
+            if not counts["valid_days"]:
+                state["historical"][s]={**counts,"status":"NO_LOW_LIQ_SAMPLE","coverage":round(usable/len(expected),3)}
+            else:
+                state["historical"][s]={**counts,"status":"MEASURED","coverage":round(usable/len(expected),3)}
+            complete+=1
+    if market_ready:state["cursor"]+=len(selected)
+    # Capture financial reports and ownership changes prospectively, no historical publication inference.
+    events=[e for e in disclosures if clock(now)-clock(e["published_at"])<=timedelta(days=7)]; source=Counter()
+    archive=state.setdefault("event_context_archive",{})
+    # Historical source input is separate from prospective registration. Its given first_seen
+    # is not proof of this system observing it then; measure only archival associations.
+    archived=state.setdefault("archival_event_seen",{})
+    hist_events=[]
+    for e in disclosures:
+        sym=e["symbol"];eid=key("archival",sym,e["id"])
+        if eid in archived or sym not in series:continue
+        seen=clock(e["first_seen"]).astimezone(TR).date().isoformat()
+        if (date.fromisoformat(today)-date.fromisoformat(seen)).days<35:continue
+        ix=next((i for i,x in enumerate(sessions) if x>seen),None)
+        if ix is None or ix+max(HORIZONS)>len(sessions):continue
+        marks=[]
+        for h in HORIZONS:
+            result=window(series[sym],market,sessions,ix,h)
+            for direction in (1,-1):
+                add(state.setdefault("archival_event_stats",{}),f"{e['family']}:H{h}:D{direction}",cohort(sym),sym,sessions[ix],result,direction)
+            marks.append({"horizon":h,"outcome":result})
+        archived[eid]=True
+        hist_events.append({"id":eid,"symbol":sym,"family":e["family"],"source_time":e["first_seen"],"marks":marks,"status":"ARCHIVAL_ASSOCIATION_ONLY"})
+
+    fallback_budget=2
+    for s in fund:
+        try:
+            snap,ticker=snapshot_loader(s)
+            if snap["metrics"] or any(v is not None for v in snap["structure"].values()):
+                old=state["snapshots"].get(s)
+                captured=clock_now().isoformat()
+                events.extend(snapshot_events(s,old,snap,captured))
+                # Retain last known fields across partial provider response.
+                merged={"metrics":{**(old or {}).get("metrics",{}),**{k:v for k,v in snap["metrics"].items() if k not in (old or {}).get("metrics",{}) or v["period"]>=(old or {})["metrics"][k]["period"]}},
+                        "structure":{**(old or {}).get("structure",{}),**{k:v for k,v in snap["structure"].items() if v is not None}},
+                        "name":snap["name"] or (old or {}).get("name","")}
+                state["snapshots"][s]=merged;source["snapshot_ok"]+=1
+                coverage.setdefault(s,{})["last_fundamental"]=today
+            else:source["snapshot_empty"]+=1
+            try:
+                captured=clock_now().isoformat()
+                leads=news_loader(s,ticker,snap["name"],captured);events.extend(leads);source["news_query_ok"]+=1
+                if not leads and fallback_budget and snap["name"]:
+                    fallback_budget-=1
+                    if fallback_budget==0:time.sleep(5)
+                    events.extend(fallback_loader(s,snap["name"],clock_now().isoformat()));source["news_fallback_ok"]+=1
+            except Exception as exc:errors["news_"+type(exc).__name__]+=1
+        except Exception as exc:errors["fundamental_"+type(exc).__name__]+=1
+    state["fund_cursor"]+=len(fund)
+    state["source_status"]={"date":today,"errors":dict(errors),"counts":dict(source)}
+    observed=clock_now()
+    obs_day=observed.astimezone(TR).date().isoformat()
+    # Never call a post-shock headline an antecedent; compare published time to
+    # the START of the previous session conservatively, not the close.
+    registrations=[];event_by_symbol={}
+    for e in sorted(events,key=lambda x:-(x.get("materiality") or 0)):
+        if e["symbol"] not in names:continue
+        s=e["symbol"];f=f_latest.get(s)
+        try:
+            if register(state,e,observed,obs_day,f,s in low if threshold is not None and f else None):
+                eid=key(VERSION,s,e["id"]);p=state["pending"][eid]
+                # nearest prior turnover from same selection; not known-event-free controls.
+                if f:
+                    peers=[q for q in selected if q!=s and q in f_latest and q not in {x["symbol"] for x in events}]
+                    p["controls"]=sorted(peers,key=lambda q:abs(math.log(f_latest[q]["turnover"]/f["turnover"])))[:3]
+                registrations.append({"id":eid,"symbol":s,"family":p["family"],"tier":p["tier"],"materiality":p["materiality"],
+                                      "registered":p["registered"],"attribution":"NOT_ESTABLISHED"})
+            event_by_symbol.setdefault(s,[]).append(e)
+            context_id=key("context",s,e["id"])
+            archive.setdefault(context_id,{"symbol":s,"family":e["family"],"tier":e["tier"],
+                "published_at":e["published_at"],"first_seen":e["first_seen"]})
+        except (ValueError,TypeError,KeyError):errors["invalid_event"]+=1
+    shocks=[]
+    # Retrospective detection catches shocks between rotations, not just the latest day.
+    for i in range(max(61,len(sessions)-20),len(sessions)):
+        day=sessions[i]
+        feats={s:f for s in selected if s in series and (f:=features(series[s],market,sessions,i))}
+        c=cut([v["turnover"] for v in feats.values()])
+        if c is None:continue
+        for s,f in feats.items():
+            if f["turnover"]>c or not shock(f):continue
+            if state["last_shock_day"].get(s,"")>=day:continue
+            state["last_shock_day"][s]=day
+            midnight=datetime.combine(date.fromisoformat(day),datetime.min.time(),tzinfo=TR)
+            candidates=[e for e in archive.values() if e["symbol"]==s and midnight-timedelta(days=14)<=clock(e["published_at"])<midnight]
+            before={e["family"] for e in candidates if clock(e["first_seen"])<midnight}
+            retrospective={e["family"] for e in candidates}
+            shocks.append({"symbol":s,"session":day,"captured":iso(observed),"index_excess_bps":round(f["excess"]*10000,2),"z":round(f["z"],2),
+                           "relative_turnover":round(f["turnover_ratio"],2),"prior_observed_families":sorted(before),
+                           "retrospective_leads":sorted(retrospective-before),"status":"CANDIDATE_CONTEXT" if before or retrospective else "CAUSE_UNKNOWN",
+                           "attribution":"NOT_ESTABLISHED"})
+    for k,e in list(archive.items()):
+        if observed-clock(e["first_seen"])>timedelta(days=45):del archive[k]
+    settled=settle(state,series,market,sessions,today)
+    # State growth: finalized event hashes only within a window far longer than
+    # any adapter's seven-day event lookback; no active registration removed.
+    for k,v in list(state["event_seen"].items()):
+        if k not in state["pending"] and observed-clock(v)>timedelta(days=120):del state["event_seen"][k]
+    # Archive old completed block summaries; immutable receipts preserve detailed outcomes.
+    current_block=(date.fromisoformat(today)-date.fromisoformat(anchor)).days//30
+    for field,archive in (("forward_stats","forward_archive"),("control_stats","control_archive")):
+        arch=state.setdefault(archive,{})
+        active_blocks={(date.fromisoformat(p["signal_day"])-date.fromisoformat(anchor)).days//30 for p in state["pending"].values()}
+        for rid,parts in state[field].items():
+            for block,item in list(parts.items()):
+                n=int(block.split("_")[1])
+                if n<current_block-4 and n not in active_blocks:
+                    dest=arch.setdefault(rid,{})
+                    if block in dest:raise ValueError("archived block reopened")
+                    dest[block]=summary(item);del parts[block]
+    for k,v in list(state.get("settled_windows",{}).items()):
+        if (date.fromisoformat(today)-date.fromisoformat(v)).days>120:del state["settled_windows"][k]
+    report_stats={}
+    for rid,parts in state["historical_stats"].items():
+        report_stats[rid]={k:summary(v) for k,v in parts.items()}
+    # Discovery and both independent screens necessary; not an ACCEPT.
+    passing=[rid for rid,v in report_stats.items() if all(v.get(k,{}).get("status")=="BROAD_SAMPLE_POSITIVE_SCREEN_ONLY" for k in ("development","time_holdout","issuer_holdout"))]
+    forward={k:{**state.get("forward_archive",{}).get(k,{}),**{b:summary(v) for b,v in parts.items()}} for k,parts in state["forward_stats"].items()}
+    controls={k:{**state.get("control_archive",{}).get(k,{}),**{b:summary(v) for b,v in parts.items()}} for k,parts in state["control_stats"].items()}
+    forward_candidates=[]
+    current_block=(date.fromisoformat(today)-date.fromisoformat(anchor)).days//30
+    for rid,blocks in forward.items():
+        passed=[b for b,v in blocks.items() if int(b.split("_")[1])<=current_block-2 and
+                v["status"]=="BROAD_SAMPLE_POSITIVE_SCREEN_ONLY" and controls.get(rid,{}).get(b,{}).get("status")=="BROAD_SAMPLE_POSITIVE_SCREEN_ONLY"]
+        if len(passed)>=3:forward_candidates.append(rid)
+    # Keep full aggregate evidence in state, display only top-level coverage in latest.
+    report={"schema":VERSION,"asof":iso(observed),"universe_candidates":len(names),"asked":len(asked),"price_fresh":len(available),
+            "last_completed_session":d,"benchmark_ready":market_ready,"macro_market_proxy_bps":macro,"low_liquidity_proxy_count":len(low),"cross_section_reference_count":sum(s in f_latest for s in selected),
+            "historical_issuers":len(state["historical"]),"historical_waiting":len(names)-len(state["historical"]),"new_historical_issuers":complete,"historical_shocks":sum(x["shocks"] for x in state["historical"].values()),
+            "historical_nonshocks":sum(x["nonshocks"] for x in state["historical"].values()),"historical_catalog":[{"id":key(VERSION,r),**r} for r in rules()],
+            "all_market_screen_candidates":passing,"forward_repeated_candidates_research_only":forward_candidates,"historical_results":report_stats,"forward_results":forward,"matched_control_results":controls,"archival_event_results":{k:{b:summary(v) for b,v in parts.items()} for k,parts in state.get("archival_event_stats",{}).items()},
+            "pending":len(state["pending"]),"source_counts":dict(source),"source_errors":dict(errors),"fundamental_ever":sum("last_fundamental" in x for x in coverage.values()),
+            "price_ever":sum("last_price" in x for x in coverage.values()),"status":"PARTIAL_OR_STALE" if not market_ready or len(available)<.75*len(asked) else "PRICE_COHORT_READY",
+            "authorized_feed":"INPUT_PRESENT" if disclosures else "NO_AUTHORIZED_EVENTS_OBSERVED","shocks":shocks,
+            "research_only":True,"trade_authorized":False,"causality_proven":False}
+    return report,{"schema":VERSION,"asof":iso(observed),"registrations":registrations,"settled":settled,"shocks":shocks,"archival_events":hist_events}
+
+def main():
+    p=argparse.ArgumentParser();p.add_argument("--dir",default="out/fsi");p.add_argument("--authorized-disclosures");a=p.parse_args()
+    now=datetime.now(timezone.utc);today=now.astimezone(TR).date().isoformat()
+    out=Path(a.dir);out.mkdir(parents=True,exist_ok=True);sp=out/"state.json"
+    state=json.loads(sp.read_text()) if sp.exists() else fresh_state(today)
+    if state["version"]!=VERSION:raise ValueError("FSI schema mismatch")
+    events=[]; disclosure_status="AUTHORIZED_FEED_NOT_CONFIGURED"
+    if a.authorized_disclosures:
+        try:events=authorized(a.authorized_disclosures,iso(now));disclosure_status="AUTHORIZED_INPUT_AVAILABLE"
+        except (ValueError,OSError,TypeError):disclosure_status="AUTHORIZED_INPUT_REJECTED"
+    report,receipt=run_cycle(state,roster(),now,sessions_for(now,state["anchor"]),disclosures=events)
+    report["disclosure_status"]=disclosure_status
+    persist(sp,state);persist(out/"latest.json",report);persist(out/"receipt.json",receipt)
+    print(json.dumps({k:v for k,v in report.items() if k not in ("historical_results","forward_results","matched_control_results","archival_event_results","historical_catalog","shocks")},indent=2))
+
+if __name__=="__main__":main()
