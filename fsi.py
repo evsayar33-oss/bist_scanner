@@ -16,8 +16,8 @@ from fsi_sources import daily, snapshot, snapshot_events, news_events, authorize
 TR=ZoneInfo("Europe/Istanbul")
 BATCH=40
 FUND_BATCH=10
-MAX_STATE=15
-from scripts.fsi_checkpoint import require_capacity_000_000
+MAX_STATE=15_000_000
+from scripts.fsi_checkpoint import require_capacity
 
 def iso(t):return t.isoformat()
 
