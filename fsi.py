@@ -10,6 +10,7 @@ from universe import roster
 from fsi_engine import *
 from fsi_validation import POLICY
 import fsi_focus as focus
+import fsi_ownership as ownership
 from fsi_exit import observe as observe_exit, overview as exit_overview
 from fsi_discovery import evaluate as discover, attach_event as discovery_event, overview as discovery_overview
 from fsi_sources import daily, snapshot, snapshot_events, news_events, authorized, gdelt_news
@@ -85,7 +86,7 @@ def recent_prices(symbols):
     return daily(symbols,days=150)
 
 
-def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapshot,news_loader=news_events,disclosures=(),fallback_loader=gdelt_news,clock_now=lambda:datetime.now(timezone.utc),breadth_loader=None):
+def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapshot,news_loader=news_events,disclosures=(),fallback_loader=gdelt_news,clock_now=lambda:datetime.now(timezone.utc),breadth_loader=None, ownership_external=(), ownership_extra=None):
     today=now.astimezone(TR).date().isoformat()
     retire_legacy_pending(state)
     anchor=state["anchor"]; cutoff=(date.fromisoformat(anchor)-timedelta(days=1)).isoformat()
@@ -94,10 +95,11 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
     selected=rotate(names,state["cursor"],BATCH)
     focus_names=names
     fund_plan=focus.plan(state,focus_names,sessions[-1] if sessions else None,FUND_BATCH)
-    fund=fund_plan["symbols"]
+    own_extra=ownership.extra_targets(state,focus_names,set(fund_plan["symbols"]),now) if ownership_extra is None else ownership_extra
+    fund=list(dict.fromkeys(fund_plan["symbols"]+own_extra))
     event_symbols=[e["symbol"] for e in disclosures if e["symbol"] in names]
     # Fair base rotation plus a bounded queue for due observations and their controls.
-    pending=list(state["pending"].values())
+    pending=[p for p in state["pending"].values() if not p.get("ownership_scope")]
     pending.sort(key=lambda p:p["signal_day"])
     due=[]
     for p in pending:
@@ -105,6 +107,7 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
             if s not in due and s not in selected and s not in fund:due.append(s)
     extra=list(dict.fromkeys(event_symbols[:12]+due+event_symbols[12:]))[:24]
     asked=list(dict.fromkeys(selected+fund+extra))
+    asked+=ownership.due_targets(state,asked)
     errors=Counter()
     try: series=price_loader(asked+[INDEX,"TRY=X","GC=F","CL=F"])
     except Exception as exc:
@@ -282,6 +285,8 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
             archive.setdefault(context_id,{"symbol":s,"family":e["family"],"tier":e["tier"],
                 "published_at":e["published_at"],"first_seen":e["first_seen"]})
         except (ValueError,TypeError,KeyError):errors["invalid_event"]+=1
+    ownership_registrations=ownership.register_cycle(state,cycle_snapshots,ownership_external,events,f_latest,selected,observed,obs_day,own_extra)
+    discovery_receipts.extend({"status":"OWNERSHIP_RESEARCH_REGISTERED",**r} for r in ownership_registrations)
     shocks=[]
     # Retrospective detection catches shocks between rotations, not just the latest day.
     for i in range(max(61,len(sessions)-20),len(sessions)):
@@ -349,6 +354,7 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
                                     coverage.get(s,{}).get("last_price")==d)) for s in names),
                               "session_unique_verified":sum(bool(d and coverage.get(s,{}).get("last_price")==d) for s in names)},
             "fundamental_focus":focus.report(state,focus_names,d,fund_plan),
+            "ownership_research":{**ownership.overview(state),"extra_targets":own_extra},
             "last_completed_session":d,"benchmark_ready":market_ready,"benchmark_recovery":benchmark_recovery,"macro_market_proxy_bps":macro,"low_liquidity_proxy_count":len(low),"cross_section_reference_count":sum(s in f_latest for s in selected),
             "historical_issuers":len(state["historical"]),"historical_waiting":len(names)-len(state["historical"]),"new_historical_issuers":complete,"historical_shocks":sum(x["shocks"] for x in state["historical"].values()),
             "historical_nonshocks":sum(x["nonshocks"] for x in state["historical"].values()),"historical_catalog":[],
@@ -357,7 +363,7 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
             "price_ever":sum("last_price" in x for x in coverage.values()),"status":"PARTIAL_OR_STALE" if not market_ready or len(core_available)<.75*len(core_asked) else "PRICE_COHORT_READY",
             "authorized_feed":"INPUT_PRESENT" if disclosures else "NO_AUTHORIZED_EVENTS_OBSERVED","shocks":shocks,
             "research_scope":"FUNDAMENTAL_ONLY","research_only":True,"trade_authorized":False,"causality_proven":False}
-    return report,{"schema":VERSION,"asof":iso(observed),"registrations":registrations,"settled":settled,"shocks":shocks,"archival_events":hist_events,"discovery":discovery_receipts}
+    return report,{"schema":VERSION,"asof":iso(observed),"registrations":registrations,"ownership_registrations":ownership_registrations,"settled":settled,"shocks":shocks,"archival_events":hist_events,"discovery":discovery_receipts}
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--dir",default="out/fsi");p.add_argument("--authorized-disclosures");a=p.parse_args()
@@ -371,11 +377,14 @@ def main():
         try:events.extend(authorized(a.authorized_disclosures,iso(now)));disclosure_status="AUTHORIZED_INPUT_AVAILABLE" if disclosure_status=="AUTHORIZED_FEED_NOT_CONFIGURED" else disclosure_status
         except (ValueError,OSError,TypeError):disclosure_status="AUTHORIZED_INPUT_REJECTED"
     names=roster()
+    from fsi_ownership_source import collect as collect_ownership_public
+    ownership_public=collect_ownership_public(state,names,now)
     leads,public_health=collect_public_news(state,names,now)
     events.extend(leads)
     now=datetime.now(timezone.utc)
     report,receipt=run_cycle(state,names,now,sessions_for(now,state["anchor"]),disclosures=events,breadth_loader=recent_prices)
     report["public_news"]=public_health
+    report["ownership_source"]=ownership_public
     report["disclosure_status"]=disclosure_status
     persist(sp,state);persist(out/"latest.json",report);persist(out/"receipt.json",receipt)
     print(json.dumps({k:v for k,v in report.items() if k not in ("historical_results","forward_results","matched_control_results","archival_event_results","historical_catalog","shocks")},indent=2))

@@ -57,3 +57,33 @@ without claiming data success. The latest report includes `fundamental_focus` co
 and selected symbols. Turnover is a liquidity proxy, not observed order-book depth
 or a new technical entry/exit signal. Historical evidence and prospective acceptance
 criteria remain unchanged.
+
+### Ownership & supply-shock research (independent lane)
+
+This prospectively tests public ownership and float structure **at every liquidity
+level**. Price/volume are outcomes and matching context, not ownership entry
+predictors. Low free float is a proxy for unavailable public float, not proof of
+a single controller. Insider, institutional and reported class ownership are
+separate measures; never sum them. Snapshot changes are observed at retrieval,
+not backdated. Sources are separately keyed with provenance, no inferred zero,
+no hidden-trader identification and no manipulation or causality claim.
+
+The autonomous grammar covers 30 single conditions and 405 two-condition
+combinations with three threshold levels and 5/10/20-session outcomes in both
+directions. Pairs rotate fairly; development-only failures can generate bounded
+threshold alternatives. Independent issuer holdout, existing matched benchmark
+controls, costs and 17 exit policies apply. An insufficient sample is not a
+failed hypothesis. Pending same-source/issuer windows do not overlap; at most
+96 ownership registrations are pending and 12 additional price requests serve
+their controls fairly; up to two additional ownership snapshot targets per cycle
+do not reduce the existing fundamental budget. Research only; no execution
+authorization. State and report: `ownership_research`, `ownership_source`,
+rule registry and immutable `ownership_registrations`/settlement receipts.
+
+BIST public fallback: [İş Yatırım bulk public float table](https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/Temel-Degerler-Ve-oranlar.aspx)
+once per 24 hours, schema/coverage checked; failure does not stop Yahoo or the
+existing research. [MKK VAP daily free float report](https://www.vap.org.tr/fiili-dolasim-raporu)
+is an independent manual verification source (public report UI, report quota,
+no verified supported automated endpoint). KAP fund holdings and issuer
+shareholder disclosures remain source gaps where authorized automated access
+is unavailable. Do not bypass protection or assume fund holdings from volume.
