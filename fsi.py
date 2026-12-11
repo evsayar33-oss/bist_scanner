@@ -17,6 +17,10 @@ from fsi_public_news import FEEDS as PUBLIC_NEWS_FEEDS,collect as collect_public
 TR=ZoneInfo("Europe/Istanbul")
 BATCH=40
 FUND_BATCH=10
+BREADTH_BATCH=24
+BREADTH_BATCHES=5
+BREADTH_SECONDS=120
+BREADTH_MIN_SUCCESS=.75
 MAX_STATE=15_000_000
 
 def iso(t):return t.isoformat()
@@ -42,7 +46,45 @@ def persist(path,obj):
     if len(raw.encode())>MAX_STATE:raise ValueError("FSI_STATE_CAPACITY: checkpoint preserved; no evidence silently deleted")
     tmp=path.with_suffix(".tmp");tmp.write_text(raw+"\n");tmp.replace(path)
 
-def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapshot,news_loader=news_events,disclosures=(),fallback_loader=gdelt_news,clock_now=lambda:datetime.now(timezone.utc)):
+def expand_price_coverage(names, core, series, coverage, session, loader, monotonic=time.monotonic):
+    """Cold-first short-history price measurements; never replace the core quotes."""
+    if not session or loader is None:
+        return [], "DISABLED"
+    ready=sum(valid(series.get(s,{}).get(session)) for s in core)
+    if not core or ready/len(core)<BREADTH_MIN_SUCCESS:
+        return [], "CORE_COVERAGE_LOW"
+    core_set=set(core)
+    candidates=[s for s in names if s not in core_set and
+                coverage.get(s,{}).get("last_price")!=session and
+                coverage.get(s,{}).get("price_attempt_session")!=session]
+    # Symbols left behind in previous sessions get first claim over frequent names.
+    candidates.sort(key=lambda s: coverage.get(s,{}).get("price_attempt_session",""))
+    t0=monotonic()
+    asked=[]
+    for i in range(0,min(len(candidates),BREADTH_BATCHES*BREADTH_BATCH),BREADTH_BATCH):
+        if monotonic()-t0>=BREADTH_SECONDS:
+            return asked,"TIME_BUDGET"
+        batch=candidates[i:i+BREADTH_BATCH]
+        asked.extend(batch)
+        try:
+            rows=loader(batch)
+        except Exception:
+            return asked,"SOURCE_ERROR"
+        for s in batch:
+            if s in rows:
+                series[s]=rows[s]
+        complete=sum(valid(series.get(s,{}).get(session)) for s in batch)
+        if complete/len(batch)<BREADTH_MIN_SUCCESS:
+            return asked,"BATCH_COVERAGE_LOW"
+    return asked,"MEASURED" if asked else "SESSION_QUEUE_EXHAUSTED"
+
+
+def recent_prices(symbols):
+    # Covers the existing 20-session shock review plus its 60-session lookback.
+    return daily(symbols,days=150)
+
+
+def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapshot,news_loader=news_events,disclosures=(),fallback_loader=gdelt_news,clock_now=lambda:datetime.now(timezone.utc),breadth_loader=None):
     today=now.astimezone(TR).date().isoformat()
     retire_legacy_pending(state)
     anchor=state["anchor"]; cutoff=(date.fromisoformat(anchor)-timedelta(days=1)).isoformat()
@@ -88,7 +130,13 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
         for sym in ("TRY=X","GC=F","CL=F"):
             a,b=series.get(sym,{}).get(prev),series.get(sym,{}).get(d)
             if valid(a) and valid(b):macro[sym]=round(10000*(b[3]/a[3]-1),2)
-    available={s for s in asked if d and valid(series.get(s,{}).get(d))}
+    core_asked=asked
+    core_available={s for s in core_asked if d and valid(series.get(s,{}).get(d))}
+    coverage=state["coverage"]
+    wider,breadth_status=(expand_price_coverage(names,core_asked,series,coverage,d,breadth_loader)
+                          if market_ready else ([],"BENCHMARK_UNAVAILABLE"))
+    asked=core_asked+wider
+    available=core_available|{s for s in wider if valid(series.get(s,{}).get(d))}
     f_latest={s:f for s in available if (f:=features(series[s],market,sessions,len(sessions)-1))}
     # Same-run cross-sectional percentile, not actual order-book depth or whole-market percentile.
     def cut(values):
@@ -96,10 +144,10 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
         return v[max(0,math.ceil(len(v)*.35)-1)] if len(v)>=12 else None
     threshold=cut([v["turnover"] for s,v in f_latest.items() if s in selected])
     low={s for s,v in f_latest.items() if threshold is not None and v["turnover"]<=threshold}
-    coverage=state["coverage"]
     for s in asked:
         item=coverage.setdefault(s,{})
         item["checked"]=today
+        if d:item["price_attempt_session"]=d
         if s in available:item["last_price"]=d
     # Historical archive bounds are fixed at inception. Each issuer enters once;
     # same cohort cutoff is computed with prior volumes only.
@@ -237,7 +285,10 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
         feats={s:f for s in selected if s in series and (f:=features(series[s],market,sessions,i))}
         c=cut([v["turnover"] for v in feats.values()])
         if c is None:continue
-        for s,f in feats.items():
+        # Wider symbols use the unchanged core liquidity reference. This
+        # broadens measured outcomes, not the fundamental entry features.
+        extra_feats={s:f for s in wider if s in series and (f:=features(series[s],market,sessions,i))}
+        for s,f in (feats|extra_feats).items():
             if f["turnover"]>c or not shock(f):continue
             if state["last_shock_day"].get(s,"")>=day:continue
             state["last_shock_day"][s]=day
@@ -287,12 +338,17 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
         if len(passed)>=3 and len(passed)==len(measured) and len(issuers)>=12 and total and max(issuers.values())/total<=.25:forward_candidates.append(rid)
     # Keep full aggregate evidence in state, display only top-level coverage in latest.
     report={"discovery":discovery_overview(state),"exit_research":exit_overview(state),"evaluation_policy":POLICY,"pbo_dsr":{"status":"LEGACY_TECHNICAL_RETIRED"},"ml":{"status":"LEGACY_MIXED_FEATURES_RETIRED"},"screen_waiting_for_evidence":awaiting,"screen_mixed_or_failed_holdout":mixed,"price_forward_rules_active":0,"schema":VERSION,"asof":iso(observed),"universe_candidates":len(names),"asked":len(asked),"price_fresh":len(available),
+            "price_coverage":{"session":d,"core_requested":len(core_asked),"core_verified":len(core_available),
+                              "wider_requested":len(wider),"wider_verified":len(available-core_available),
+                              "wider_status":breadth_status,"wider_cap":BREADTH_BATCH*BREADTH_BATCHES,
+                              "session_unique_requested":sum(bool(d and coverage.get(s,{}).get("price_attempt_session")==d) for s in names),
+                              "session_unique_verified":sum(bool(d and coverage.get(s,{}).get("last_price")==d) for s in names)},
             "last_completed_session":d,"benchmark_ready":market_ready,"benchmark_recovery":benchmark_recovery,"macro_market_proxy_bps":macro,"low_liquidity_proxy_count":len(low),"cross_section_reference_count":sum(s in f_latest for s in selected),
             "historical_issuers":len(state["historical"]),"historical_waiting":len(names)-len(state["historical"]),"new_historical_issuers":complete,"historical_shocks":sum(x["shocks"] for x in state["historical"].values()),
             "historical_nonshocks":sum(x["nonshocks"] for x in state["historical"].values()),"historical_catalog":[],
             "all_market_screen_candidates":passing,"forward_repeated_candidates_research_only":forward_candidates,"historical_results":report_stats,"forward_results":forward,"matched_control_results":controls,"archival_event_results":{k:{b:summary(v) for b,v in parts.items()} for k,parts in state.get("archival_event_stats",{}).items() if k.startswith("fundamental:")},
             "fundamental_shock_outcomes":state.get("fundamental_shock_outcomes",{}),"retired_pending_count":len(state.get("retired_pending",{})),"pending":len(state["pending"]),"source_counts":dict(source),"source_errors":dict(errors),"fundamental_ever":sum("last_fundamental" in x for x in coverage.values()),
-            "price_ever":sum("last_price" in x for x in coverage.values()),"status":"PARTIAL_OR_STALE" if not market_ready or len(available)<.75*len(asked) else "PRICE_COHORT_READY",
+            "price_ever":sum("last_price" in x for x in coverage.values()),"status":"PARTIAL_OR_STALE" if not market_ready or len(core_available)<.75*len(core_asked) else "PRICE_COHORT_READY",
             "authorized_feed":"INPUT_PRESENT" if disclosures else "NO_AUTHORIZED_EVENTS_OBSERVED","shocks":shocks,
             "research_scope":"FUNDAMENTAL_ONLY","research_only":True,"trade_authorized":False,"causality_proven":False}
     return report,{"schema":VERSION,"asof":iso(observed),"registrations":registrations,"settled":settled,"shocks":shocks,"archival_events":hist_events,"discovery":discovery_receipts}
@@ -312,7 +368,7 @@ def main():
     leads,public_health=collect_public_news(state,names,now)
     events.extend(leads)
     now=datetime.now(timezone.utc)
-    report,receipt=run_cycle(state,names,now,sessions_for(now,state["anchor"]),disclosures=events)
+    report,receipt=run_cycle(state,names,now,sessions_for(now,state["anchor"]),disclosures=events,breadth_loader=recent_prices)
     report["public_news"]=public_health
     report["disclosure_status"]=disclosure_status
     persist(sp,state);persist(out/"latest.json",report);persist(out/"receipt.json",receipt)
