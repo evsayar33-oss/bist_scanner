@@ -1,17 +1,17 @@
 {
   "repository": "evsayar33-oss/bist_scanner",
-  "observed_at": "2026-12-11T11:31:43.054607+00:00",
+  "observed_at": "2026-12-11T13:54:03.540824+00:00",
   "metrics": {
-    "repository_bytes": 1678336,
+    "repository_bytes": 1751040,
     "cache_bytes": 0,
     "artifact_bytes": 8345,
     "artifact_count": 7,
     "release_count": 7,
     "release_asset_bytes": 18649,
-    "fsi_state_bytes": 1896571,
-    "fsi_receipt_bytes": 41167,
-    "fsi_receipt_count": 9,
-    "fsi_latest_bytes": 5637,
+    "fsi_state_bytes": 1933604,
+    "fsi_receipt_bytes": 55367,
+    "fsi_receipt_count": 11,
+    "fsi_latest_bytes": 9386,
     "fsi_max_receipt_bytes": 9925
   },
   "alerts": [],
@@ -58,20 +58,20 @@
   },
   "archive_plan": {
     "lookahead_days": 7.0,
-    "baseline_count": 7,
+    "baseline_count": 0,
     "early_selected": 0,
-    "selected_count": 7,
+    "selected_count": 0,
     "assumed_service_per_run": 20,
     "observed_cadence_days": 1.0,
     "service_basis": "BASELINE_ASSUMPTION",
     "projected_shortfall_before_action": 0,
     "required_today": 0,
     "applied": true,
-    "completed": 7,
+    "completed": 0,
     "early_archived": 0,
     "pending_selected": 0
   },
-  "archive_candidates": 7,
+  "archive_candidates": 0,
   "archive_pending": 0,
   "workflow_states": {
     ".github/workflows/ci.yml": "active",
@@ -90,7 +90,7 @@
     "eligible_count": 7
   },
   "fsi_checkpoint": {
-    "commit": "bd8ad3f3dc6fd019ed10a7aa7f056d8c10c5e1ff",
+    "commit": "2cefd7e2927d1e929b0d9ba68ed6ce0190603308",
     "format": "manifest"
   },
   "operational_warning_budgets": {
@@ -103,6 +103,86 @@
     "fsi_latest_bytes": 12000000,
     "fsi_max_receipt_bytes": 12000000,
     "fsi_receipt_bytes": 419430400
+  },
+  "branch_tree_cache": {
+    "schema": 1,
+    "repository": "evsayar33-oss/bist_scanner",
+    "entries": {
+      "b4334642980b0e425ee24386780a9987795fa747": {
+        "rows": [],
+        "sha256": "236c2334bf4ae4a492bcf9bb1a2cab63bbcab12cff77cb1c1f765006ee4d5177"
+      },
+      "ea2bc8c3e339a8d82c8cbf80de182553469dc47b": {
+        "rows": [],
+        "sha256": "33a40c9e15dfd48a1e341314a25f90a609bd35354aaac378eb71a5fcbe6ec9be"
+      },
+      "594e9818ca4cabbe600f95575b65c809914c23eb": {
+        "rows": [],
+        "sha256": "dd6858b9b42d75e8b9f81ae1d8da8e1dce4001b8e9bd66f8ea43706b4087950d"
+      },
+      "5dd804eaa4f9f3cf7b5edc7ce030a87741758fdf": {
+        "rows": [],
+        "sha256": "cf9e564ce1808125f7d0fd4105f46c7e9e5bfb93a4a7a9c7469cd77869bc66e0"
+      },
+      "e3091dc52533fd291a33b9bf0afb1bacd5eb2b35": {
+        "rows": [],
+        "sha256": "5a24dc4676079ca59f78ac06d259476f108d40a7a82c85274c9df59bd101a18e"
+      },
+      "e1803a683d39ac40753d9a43a109d11beb347c9b": {
+        "rows": [],
+        "sha256": "c30c040b8fab0fd3700cee2cf14b0b928c7f43acdaf602740e4076d3995221da"
+      },
+      "f399253654e9ef52c725d8dd0dc00e584de46842": {
+        "rows": [],
+        "sha256": "e25f789227060c53728518d886970cf40f58bdce3fcf141db12faf7f95efd799"
+      },
+      "54f3b5dca2d3a8c03b5c0eb95687966e5297f52f": {
+        "rows": [],
+        "sha256": "69e211f21d0c3cd4bd1e7c2d6882df85c32ef9305e416c5c0d083ff7b69de938"
+      },
+      "4e6033f47fc886734611d4656b9246b9bfb66eed": {
+        "rows": [],
+        "sha256": "57b1877c93c7247a0f59d566e885dc94802cdf23994b69e9e427f46cd1b08fcb"
+      },
+      "e12e172c94280b37cfca85cf776e6d487b3a972c": {
+        "rows": [],
+        "sha256": "5b349ffb0a516680a066b9a0e4dbc1cc539be8f28488512487c5575bb5d052f8"
+      },
+      "b59c155a8ee8e6332f47fdbf698299e6d791b13d": {
+        "rows": [],
+        "sha256": "df86a88ec7df9589ac2f146ac590f1cc71e34c2c525b8309ae629bc01644ab31"
+      },
+      "6928373ecce8b99acc114d7d3d7011b2dc6777fd": {
+        "rows": [],
+        "sha256": "c4f0d78907aca6a4d256a0da46c728b01cf76e5af2dd0c48944ae1b350a7637c"
+      },
+      "b60952cb37c39a4f68296135a76dab68f0e2bd83": {
+        "rows": [],
+        "sha256": "b91848351bb668717c22b1def3b6ab48488799eaebda1fb354618627bfb59782"
+      },
+      "2cefd7e2927d1e929b0d9ba68ed6ce0190603308": {
+        "rows": [],
+        "sha256": "4a65f628ec178b8a69c7c5a7b361906959690daf45b7f285cec40bd4cc8adf86"
+      },
+      "4573bb22a6dafc506e2ee0199dbd8757ac9776a8": {
+        "rows": [],
+        "sha256": "23acbbb1c2d5e124ce8e8cc5e895b2d260f3d303b0caf28235fd3da6f4f8482d"
+      },
+      "adea9ced1a3e72f30dcc9e3d68ff331b6bddf81e": {
+        "rows": [],
+        "sha256": "8f897e3bd725d60181ada73e09c67eab418e6afe42bc3f602c3826f8112af711"
+      },
+      "01c97bf09337c9add0e646d45255cf0990141b07": {
+        "rows": [],
+        "sha256": "28c058371e3f45eafbb1f0620b309fab064df5b38d6d09430fa92dba2f1c303a"
+      }
+    }
+  },
+  "branch_tree_scan": {
+    "fetched": 17,
+    "reused": 0,
+    "incomplete": 0,
+    "cached_heads": 17
   },
   "large_files": [],
   "default_branch_commit_age_days": 0,
