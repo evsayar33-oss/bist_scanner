@@ -149,7 +149,7 @@ def register(state,e,now,signal_day,f=None,low=None):
     known[eid]=now.isoformat(); known[group]=now.isoformat()
     pending[eid]={"symbol":e["symbol"],"signal_day":signal_day,"registered":now.isoformat(),
         "published_at":published.isoformat(),"first_seen":seen.isoformat(),"tier":e["tier"],"family":e["family"],
-        "fundamental_scope":True,"rules":event_rules(e,f,low),"horizons":list(HORIZONS),"pre_event_shock":bool(f and shock(f)),
+        "source":e.get("source","YAHOO_OR_CONFIGURED"),"fundamental_scope":True,"rules":event_rules(e,f,low),"horizons":list(HORIZONS),"pre_event_shock":bool(f and shock(f)),
         "materiality":e.get("materiality"),"low_liquidity":low is True,"attribution":"NOT_ESTABLISHED"}
     from fsi_exit import register as register_exit
     register_exit(pending[eid])
@@ -241,7 +241,7 @@ def settle(state,series,market,sessions,today):
                 from fsi_exit import settle as settle_exit
                 exit_research=settle_exit(state,p,rows,market,sessions[ix:ix+h],split)
                 if exit_research is not None:exit_research["entry_hypothesis_ids"]=[r["id"] for r in p.get("fundamental_rules",[])]
-            receipts.append({"id":eid,"symbol":sym,"family":p["family"],"tier":p["tier"],"horizon":h,"entry":sessions[ix],"exit":end,
+            receipts.append({"id":eid,"symbol":sym,"family":p["family"],"tier":p["tier"],"source":p.get("source","LEGACY_UNSPECIFIED"),"horizon":h,"entry":sessions[ix],"exit":end,
                 "discovery_rule_ids":[r["id"] for r in p.get("fundamental_rules",[]) if r["horizon"]==h and r["id"].startswith("discovery:")],"outcome":result,"exit_research":exit_research,"observed_price_shocks":observed_shocks,"matched_control_count":len(control),"matched_control_difference_bps":round(result["gross"]-mean(control),2) if result and control else None,"status":"MEASURED" if result else "UNVERIFIED","attribution":"NOT_ESTABLISHED"})
             p["horizons"].remove(h)
         if not p["horizons"]:del state["pending"][eid]
