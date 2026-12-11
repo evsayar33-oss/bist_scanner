@@ -31,8 +31,8 @@ class PublicNews(unittest.TestCase):
             return RAW
         state={"snapshots":{s:{"name":n} for s,n in NAMES.items()}}
         e,h=collect(state,list(NAMES),NOW,load,lambda:NOW)
-        self.assertEqual(len(e),3);self.assertEqual(h["errors"]["AA_EKONOMI_HTTP_429"],1)
+        self.assertEqual(len(e),len(FEEDS)-1);self.assertEqual(h["errors"]["AA_EKONOMI_HTTP_429"],1)
         state["event_seen"]={key(VERSION,e[0]["symbol"],e[0]["id"]):NOW.isoformat()}
         e,h=collect(state,list(NAMES),NOW+timedelta(hours=1),load,lambda:NOW+timedelta(hours=1))
-        self.assertEqual(len(e),2);self.assertEqual(calls.count(FEEDS["AA_EKONOMI"]),1)
+        self.assertEqual(len(e),len(FEEDS)-2);self.assertEqual(calls.count(FEEDS["AA_EKONOMI"]),1)
 if __name__=="__main__":unittest.main()
