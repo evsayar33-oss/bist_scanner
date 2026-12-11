@@ -36,6 +36,6 @@ Amaç küçük/sığ tahtalarda olağandışı fiyat hareketlerine eşlik eden v
 
 ### KAP olmadan alternatif temel kaynaklar
 - KAP kullanımı zorunlu değildir. KAP resmi bildirimlerinin eksikliği açıkça raporlanır; alternatifler resmi bildirim diye etiketlenmez.
-- TRT Haber ekonomi RSS, Anadolu Ajansı ekonomi RSS, İş Dünyası Haber Ajansı iş dünyası RSS ve Popüler Ekonomi şirket RSS akışları her araştırma döngüsünde birer kez taranır. Yalnız tam şirket adı veya gözlenen şirketler içinde benzersiz ayırt edici iki sözcüklü ad öneki ve temel olay ailesi eşleşmeleri alınır; belirsiz/çoklu eşleşme reddedilir. Tam metin, haber başlığı veya ham RSS saklanmaz.
+- TRT Haber ekonomi RSS, Anadolu Ajansı ekonomi RSS, İş Dünyası Haber Ajansı iş dünyası RSS Ticaret Haber holding/şirket ve Türk Haber Ajansı borsa RSS akışları her araştırma döngüsünde birer kez taranır. Yalnız tam şirket adı veya gözlenen şirketler içinde benzersiz ayırt edici iki sözcüklü ad öneki ve temel olay ailesi eşleşmeleri alınır; belirsiz/çoklu eşleşme reddedilir. Tam metin, haber başlığı veya ham RSS saklanmaz. İlk çalıştırmada 404 dönen Popüler Ekonomi akışı devre dışı bırakıldı.
 - Haberler ayrı kaynak etiketiyle, gerçek alınma zamanı ve yayın zamanı ayrı kaydedilir. Fiyat/likidite verisi eksikse haber 7 günlük sınırlı kuyruğa alınır. 403/429 hataları 24 saat beklemeye neden olur; erişim kısıtları aşılmaz.
 - Yahoo finansal tablo değişimleri ve şirket yapısı ölçümleri devam eder. Bu kaynaklar resmi KAP erişimi kadar kapsamlı değildir.
