@@ -40,7 +40,16 @@ def parse(raw,source,now,names):
     seen=clock(now);aliases={}
     for sym,name in names.items():
         n=alias(name)
-        if n:aliases.setdefault(n,[]).append(sym)
+        if n:
+            # Public headlines often shorten legal names. Use only exact
+            # distinctive multiword prefixes; collisions stay ambiguous.
+            words=n.split()
+            candidates={n}
+            generic={"turkiye","turk","anadolu","istanbul","sanayi","ticaret","yatirim","holding","enerji","grubu","bankasi"}
+            if len(words)>=3:
+                short=" ".join(words[:2])
+                if len(short)>=10 and not all(w in generic for w in words[:2]):candidates.add(short)
+            for a in candidates:aliases.setdefault(a,[]).append(sym)
     result=[]
     for item in channel.findall("item")[:150]:
         title=item.findtext("title") or "";normalized=" "+normalize(title)+" "
