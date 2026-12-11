@@ -12,12 +12,12 @@ from fsi_validation import POLICY
 from fsi_exit import observe as observe_exit, overview as exit_overview
 from fsi_discovery import evaluate as discover, attach_event as discovery_event, overview as discovery_overview
 from fsi_sources import daily, snapshot, snapshot_events, news_events, authorized, gdelt_news
+from fsi_public_news import FEEDS as PUBLIC_NEWS_FEEDS,collect as collect_public_news
 
 TR=ZoneInfo("Europe/Istanbul")
 BATCH=40
 FUND_BATCH=10
 MAX_STATE=15_000_000
-from scripts.fsi_checkpoint import require_capacity
 
 def iso(t):return t.isoformat()
 
@@ -39,8 +39,7 @@ def rotate(names,cursor,n):
 
 def persist(path,obj):
     raw=json.dumps(obj,sort_keys=True,allow_nan=False,separators=(",",":"))
-    if path.name == "state.json":require_capacity(len(raw.encode())+1, path.parent)
-    elif len(raw.encode())>MAX_STATE:raise ValueError("FSI_REPORT_CAPACITY: checkpoint preserved; no evidence silently deleted")
+    if len(raw.encode())>MAX_STATE:raise ValueError("FSI_STATE_CAPACITY: checkpoint preserved; no evidence silently deleted")
     tmp=path.with_suffix(".tmp");tmp.write_text(raw+"\n");tmp.replace(path)
 
 def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapshot,news_loader=news_events,disclosures=(),fallback_loader=gdelt_news,clock_now=lambda:datetime.now(timezone.utc)):
@@ -59,7 +58,7 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
     for p in pending:
         for s in [p["symbol"],*p.get("controls",[])]:
             if s not in due and s not in selected and s not in fund:due.append(s)
-    extra=list(dict.fromkeys(event_symbols+due))[:24]
+    extra=list(dict.fromkeys(event_symbols[:12]+due+event_symbols[12:]))[:24]
     asked=list(dict.fromkeys(selected+fund+extra))
     errors=Counter()
     try: series=price_loader(asked+[INDEX,"TRY=X","GC=F","CL=F"])
@@ -213,6 +212,9 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
     for e in sorted(events,key=lambda x:-(x.get("materiality") or 0)):
         if e["symbol"] not in names:continue
         s=e["symbol"];f=f_latest.get(s)
+        if e.get("source") in PUBLIC_NEWS_FEEDS and (f is None or threshold is None):
+            source["public_news_waiting_price"]+=1
+            continue
         try:
             if register(state,e,observed,obs_day,f,s in low if threshold is not None and f else None):
                 eid=key(VERSION,s,e["id"]);p=state["pending"][eid]
@@ -222,7 +224,7 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
                     peers=[q for q in selected if q!=s and q in f_latest and q not in {x["symbol"] for x in events}]
                     p["controls"]=sorted(peers,key=lambda q:abs(math.log(f_latest[q]["turnover"]/f["turnover"])))[:3]
                 registrations.append({"id":eid,"symbol":s,"family":p["family"],"tier":p["tier"],"materiality":p["materiality"],
-                                      "registered":p["registered"],"exit_research_version":p.get("exit_research",{}).get("version"),"exit_policy_ids":[r["id"] for r in p.get("exit_research",{}).get("policies",[])],"discovery_rule_ids":[r["id"] for r in p.get("fundamental_rules",[])],"attribution":"NOT_ESTABLISHED"})
+                                      "registered":p["registered"],"source":e.get("source","YAHOO_OR_CONFIGURED"),"exit_research_version":p.get("exit_research",{}).get("version"),"exit_policy_ids":[r["id"] for r in p.get("exit_research",{}).get("policies",[])],"discovery_rule_ids":[r["id"] for r in p.get("fundamental_rules",[])],"attribution":"NOT_ESTABLISHED"})
             event_by_symbol.setdefault(s,[]).append(e)
             context_id=key("context",s,e["id"])
             archive.setdefault(context_id,{"symbol":s,"family":e["family"],"tier":e["tier"],
@@ -306,7 +308,12 @@ def main():
     if a.authorized_disclosures:
         try:events.extend(authorized(a.authorized_disclosures,iso(now)));disclosure_status="AUTHORIZED_INPUT_AVAILABLE" if disclosure_status=="AUTHORIZED_FEED_NOT_CONFIGURED" else disclosure_status
         except (ValueError,OSError,TypeError):disclosure_status="AUTHORIZED_INPUT_REJECTED"
-    report,receipt=run_cycle(state,roster(),now,sessions_for(now,state["anchor"]),disclosures=events)
+    names=roster()
+    leads,public_health=collect_public_news(state,names,now)
+    events.extend(leads)
+    now=datetime.now(timezone.utc)
+    report,receipt=run_cycle(state,names,now,sessions_for(now,state["anchor"]),disclosures=events)
+    report["public_news"]=public_health
     report["disclosure_status"]=disclosure_status
     persist(sp,state);persist(out/"latest.json",report);persist(out/"receipt.json",receipt)
     print(json.dumps({k:v for k,v in report.items() if k not in ("historical_results","forward_results","matched_control_results","archival_event_results","historical_catalog","shocks")},indent=2))

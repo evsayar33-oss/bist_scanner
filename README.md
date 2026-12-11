@@ -34,10 +34,8 @@ Amaç küçük/sığ tahtalarda olağandışı fiyat hareketlerine eşlik eden v
 - İsteğe bağlı Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. Yalnız yeni yeterli araştırma kanıtı veya sürekli kritik sorun bildirimi.
 
 
-## Kapasite ve kalıcı araştırma kanıtı
-- [Repository Guardian](../../actions/workflows/repository_guardian.yml) günlük kapasite, Git/Release/artifact/cache, kaynak kullanımı, öngörülü arşiv koruması ve arşiv geri yükleme kontrolü yapar. [Sağlık raporu](../../tree/ops-health) ve [kritik onarım](docs/CRITICAL_REPAIR.md).
-- FSI `checkpoint.json` SHA-256 ve boyutla `state.json`, `latest.json` ve yeni anlamlı araştırma makbuzunu bağlar. 8 MiB üzerindeki durum, en çok 4 MiB'lık sıralı Git parçalarına ayrılır; eski commitler ve bütün `receipts/` korunur. Küçük durum dosyası eski okuyucularla uyumludur. Büyük durumda tam JSON'u `python scripts/fsi_checkpoint.py restore /path/to/fsi-state /existing-directory/state.json` ile üretin. Git'in kendi kayıpsız sıkıştırma ve değişmeyen blob tekrar kullanımından yararlanılır; tam yedek kopyası her seferinde eklenmez.
-- Çalışma öncesi ve kayıt sırasında ölçülen RAM/disk yeterliliği, 128 MiB mantıksal güvenlik sınırı, SHA-256 geri yükleme kontrolü ve fast-forward yayın. Yetersiz kaynakta eski uzak kayıt korunur; araştırma eşiği ve veri kapsamı değiştirilmez. 96 MiB ön uyarı; daha ileri büyümede ölçülen kaynaklarla yeni mimari değerlendirilmelidir. Bu sınırlar hesap kotası değildir.
-- `fsi-state` üzerindeki mevcut ve gelecekteki makbuzların pozitif/negatif/bekleyen sınıfları değişmez. Hiçbir strateji otomatik işlem onayı kazanmaz. Guardian yalnız gerçek kritik operasyon sorunlarını mevcut Telegram ayarlarıyla yönlendirir; eksik ayarda repo makbuzu/bağımsız denetim gerekir.
-
-- Üretim FSI döngüsü, araştırma kurallarını etkilemeden gerçek runner RAM/disk ölçümlerini Actions loguna yazar. Son rapor ve tekil makbuz için mevcut yazma sınırının %80'inde erken uyarı; tüm makbuzların toplamı için ayrı büyüme izlemesi yapılır. Parçalama tek başına sıkıştırma oranı garantisi değildir; ölçülen Git alanı ve zaman eğilimi esas alınır.
+### KAP olmadan alternatif temel kaynaklar
+- KAP kullanımı zorunlu değildir. KAP resmi bildirimlerinin eksikliği açıkça raporlanır; alternatifler resmi bildirim diye etiketlenmez.
+- TRT Haber ekonomi RSS, Anadolu Ajansı ekonomi RSS, İş Dünyası Haber Ajansı iş dünyası RSS ve Popüler Ekonomi şirket RSS akışları her araştırma döngüsünde birer kez taranır. Yalnız tam şirket adı veya gözlenen şirketler içinde benzersiz ayırt edici iki sözcüklü ad öneki ve temel olay ailesi eşleşmeleri alınır; belirsiz/çoklu eşleşme reddedilir. Tam metin, haber başlığı veya ham RSS saklanmaz.
+- Haberler ayrı kaynak etiketiyle, gerçek alınma zamanı ve yayın zamanı ayrı kaydedilir. Fiyat/likidite verisi eksikse haber 7 günlük sınırlı kuyruğa alınır. 403/429 hataları 24 saat beklemeye neden olur; erişim kısıtları aşılmaz.
+- Yahoo finansal tablo değişimleri ve şirket yapısı ölçümleri devam eder. Bu kaynaklar resmi KAP erişimi kadar kapsamlı değildir.
