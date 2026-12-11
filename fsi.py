@@ -341,7 +341,8 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
             "price_coverage":{"session":d,"core_requested":len(core_asked),"core_verified":len(core_available),
                               "wider_requested":len(wider),"wider_verified":len(available-core_available),
                               "wider_status":breadth_status,"wider_cap":BREADTH_BATCH*BREADTH_BATCHES,
-                              "session_unique_requested":sum(bool(d and coverage.get(s,{}).get("price_attempt_session")==d) for s in names),
+                              "session_unique_requested":sum(bool(d and (coverage.get(s,{}).get("price_attempt_session")==d or
+                                    coverage.get(s,{}).get("last_price")==d)) for s in names),
                               "session_unique_verified":sum(bool(d and coverage.get(s,{}).get("last_price")==d) for s in names)},
             "last_completed_session":d,"benchmark_ready":market_ready,"benchmark_recovery":benchmark_recovery,"macro_market_proxy_bps":macro,"low_liquidity_proxy_count":len(low),"cross_section_reference_count":sum(s in f_latest for s in selected),
             "historical_issuers":len(state["historical"]),"historical_waiting":len(names)-len(state["historical"]),"new_historical_issuers":complete,"historical_shocks":sum(x["shocks"] for x in state["historical"].values()),

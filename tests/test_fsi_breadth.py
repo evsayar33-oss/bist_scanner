@@ -56,6 +56,7 @@ class BreadthTests(unittest.TestCase):
         names = [f"S{i:03d}.IS" for i in range(565)]
         now = datetime(2026, 12, 11, 12, tzinfo=timezone.utc)
         state = fresh_state("2026-12-10")
+        state["coverage"][names[-1]] = {"last_price": DAY}  # pre-upgrade verified row
         snaps = []
         def snapshot(s):
             snaps.append(s)
@@ -65,8 +66,10 @@ class BreadthTests(unittest.TestCase):
                 news_loader=lambda *a:[],clock_now=lambda:now,breadth_loader=ready)[0]
         first, second=cycle(),cycle()
         self.assertEqual(first["price_coverage"]["wider_verified"],120)
-        self.assertEqual(first["price_coverage"]["session_unique_verified"],160)
-        self.assertEqual(second["price_coverage"]["session_unique_verified"],280)
+        self.assertEqual(first["price_coverage"]["session_unique_verified"],161)
+        self.assertEqual(second["price_coverage"]["session_unique_verified"],281
+                         )
+        self.assertEqual(second["price_coverage"]["session_unique_requested"],281)
         self.assertEqual(len(snaps),20)
         self.assertEqual(state["cursor"],80)
         self.assertEqual(second["research_scope"],"FUNDAMENTAL_ONLY")
