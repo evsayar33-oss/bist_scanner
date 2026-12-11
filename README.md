@@ -43,3 +43,17 @@ Amaç küçük/sığ tahtalarda olağandışı fiyat hareketlerine eşlik eden v
 ### Fiyat taraması ve seans genelinde kapsam
 
 Temel veri toplama, uzun arşiv ve doğrulama çekirdeği ayrı kalır. Çekirdek ve BIST100 sağlıklıysa, çalışma aynı seans için henüz denenmemiş adayları önceleyerek en çok 120 ek hisseyi 24'lük kısa geçmiş gruplarında tarar. Ek grupta geçerli kapanış oranı düşerse veya süre bütçesi dolarsa genişleme durur; çekirdeğin sonuçları korunur. Ek fiyatlar temel giriş girdisi değildir: düşük işlem değeri sınıfında fiyat şoku ölçümünü genişletir. `latest.json → price_coverage` turda istenen/doğrulanan ve son tamamlanmış seanstaki benzersiz istenen/doğrulanan sayıları ayrı gösterir. 565 aday, doğrulanmış 565 aktif kotasyon veya 565 temel veri gözlemi anlamına gelmez.
+
+### Dynamic fundamental research focus
+
+The broad price rotation remains intact for discovery and cross-sectional controls.
+The existing fundamental request cap now reserves at least one quarter (rounded
+up) for rotating exploration; up to the remaining slots prioritize fresh low-turnover
+proxy issuers and up to two existing low-liquidity pending issuers. Unused target
+slots return to exploration. The pool is refreshed from valid core and wider prices,
+expires after ten calendar days without a valid classification, and does not impose
+a permanent symbol exclusion. Failed fundamental requests advance the fair queue
+without claiming data success. The latest report includes `fundamental_focus` counts
+and selected symbols. Turnover is a liquidity proxy, not observed order-book depth
+or a new technical entry/exit signal. Historical evidence and prospective acceptance
+criteria remain unchanged.
