@@ -87,3 +87,8 @@ is an independent manual verification source (public report UI, report quota,
 no verified supported automated endpoint). KAP fund holdings and issuer
 shareholder disclosures remain source gaps where authorized automated access
 is unavailable. Do not bypass protection or assume fund holdings from volume.
+
+
+## Motorlar arası sentez
+
+Her döngü temel olay motoru ile sahiplik/arz motorunun eşzamanlı, aynı ihraççıya ait ve ileriye dönük gözlemlerini ayrı bir sentez araştırma ailesinde birleştirir. Kapsam, dönüşümlü test kuyruğu, veri saati, çıkış ölçümü ve sınırlar için [MOTOR_SYNTHESIS.md](docs/MOTOR_SYNTHESIS.md) dosyasına bakın. Bu araştırma işlem sinyali veya nedensellik iddiası üretmez.
