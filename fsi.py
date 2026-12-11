@@ -11,6 +11,7 @@ from fsi_engine import *
 from fsi_validation import POLICY
 import fsi_focus as focus
 import fsi_ownership as ownership
+import fsi_synthesis as synthesis
 from fsi_exit import observe as observe_exit, overview as exit_overview
 from fsi_discovery import evaluate as discover, attach_event as discovery_event, overview as discovery_overview
 from fsi_sources import daily, snapshot, snapshot_events, news_events, authorized, gdelt_news
@@ -287,6 +288,8 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
         except (ValueError,TypeError,KeyError):errors["invalid_event"]+=1
     ownership_registrations=ownership.register_cycle(state,cycle_snapshots,ownership_external,events,f_latest,selected,observed,obs_day,own_extra)
     discovery_receipts.extend({"status":"OWNERSHIP_RESEARCH_REGISTERED",**r} for r in ownership_registrations)
+    synthesis_registrations=synthesis.register_cycle(state,events,observed,obs_day,selected,f_latest)
+    discovery_receipts.extend({"status":"MOTOR_SYNTHESIS_REGISTERED",**r} for r in synthesis_registrations)
     shocks=[]
     # Retrospective detection catches shocks between rotations, not just the latest day.
     for i in range(max(61,len(sessions)-20),len(sessions)):
@@ -355,6 +358,7 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
                               "session_unique_verified":sum(bool(d and coverage.get(s,{}).get("last_price")==d) for s in names)},
             "fundamental_focus":focus.report(state,focus_names,d,fund_plan),
             "ownership_research":{**ownership.overview(state),"extra_targets":own_extra},
+            "motor_synthesis":synthesis.overview(state),
             "last_completed_session":d,"benchmark_ready":market_ready,"benchmark_recovery":benchmark_recovery,"macro_market_proxy_bps":macro,"low_liquidity_proxy_count":len(low),"cross_section_reference_count":sum(s in f_latest for s in selected),
             "historical_issuers":len(state["historical"]),"historical_waiting":len(names)-len(state["historical"]),"new_historical_issuers":complete,"historical_shocks":sum(x["shocks"] for x in state["historical"].values()),
             "historical_nonshocks":sum(x["nonshocks"] for x in state["historical"].values()),"historical_catalog":[],
@@ -363,7 +367,7 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
             "price_ever":sum("last_price" in x for x in coverage.values()),"status":"PARTIAL_OR_STALE" if not market_ready or len(core_available)<.75*len(core_asked) else "PRICE_COHORT_READY",
             "authorized_feed":"INPUT_PRESENT" if disclosures else "NO_AUTHORIZED_EVENTS_OBSERVED","shocks":shocks,
             "research_scope":"FUNDAMENTAL_ONLY","research_only":True,"trade_authorized":False,"causality_proven":False}
-    return report,{"schema":VERSION,"asof":iso(observed),"registrations":registrations,"ownership_registrations":ownership_registrations,"settled":settled,"shocks":shocks,"archival_events":hist_events,"discovery":discovery_receipts}
+    return report,{"schema":VERSION,"asof":iso(observed),"registrations":registrations,"ownership_registrations":ownership_registrations,"motor_synthesis_registrations":synthesis_registrations,"settled":settled,"shocks":shocks,"archival_events":hist_events,"discovery":discovery_receipts}
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--dir",default="out/fsi");p.add_argument("--authorized-disclosures");a=p.parse_args()
