@@ -9,6 +9,7 @@ import argparse, json, math, os, time
 from universe import roster
 from fsi_engine import *
 from fsi_validation import POLICY
+import fsi_focus as focus
 from fsi_exit import observe as observe_exit, overview as exit_overview
 from fsi_discovery import evaluate as discover, attach_event as discovery_event, overview as discovery_overview
 from fsi_sources import daily, snapshot, snapshot_events, news_events, authorized, gdelt_news
@@ -91,7 +92,9 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
     start=(date.fromisoformat(anchor)-timedelta(days=730)).isoformat()
     split=(date.fromisoformat(anchor)-timedelta(days=180)).isoformat()
     selected=rotate(names,state["cursor"],BATCH)
-    fund=rotate(names,state["fund_cursor"],FUND_BATCH)
+    focus_names=names
+    fund_plan=focus.plan(state,focus_names,sessions[-1] if sessions else None,FUND_BATCH)
+    fund=fund_plan["symbols"]
     event_symbols=[e["symbol"] for e in disclosures if e["symbol"] in names]
     # Fair base rotation plus a bounded queue for due observations and their controls.
     pending=list(state["pending"].values())
@@ -149,6 +152,7 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
         item["checked"]=today
         if d:item["price_attempt_session"]=d
         if s in available:item["last_price"]=d
+    focus.observe(coverage,f_latest,threshold,d)
     # Historical archive bounds are fixed at inception. Each issuer enters once;
     # same cohort cutoff is computed with prior volumes only.
     todo=[s for s in selected if s not in state["historical"] and s in series]
@@ -244,7 +248,7 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
                         fallback_budget=0
                 except Exception as exc:errors["news_fallback_"+type(exc).__name__]+=1
         except Exception as exc:errors["fundamental_"+type(exc).__name__]+=1
-    state["fund_cursor"]+=len(fund)
+    focus.record(state,fund_plan)
     state["source_status"]={"date":today,"errors":dict(errors),"counts":dict(source)}
     observed=clock_now()
     obs_day=observed.astimezone(TR).date().isoformat()
@@ -344,6 +348,7 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
                               "session_unique_requested":sum(bool(d and (coverage.get(s,{}).get("price_attempt_session")==d or
                                     coverage.get(s,{}).get("last_price")==d)) for s in names),
                               "session_unique_verified":sum(bool(d and coverage.get(s,{}).get("last_price")==d) for s in names)},
+            "fundamental_focus":focus.report(state,focus_names,d,fund_plan),
             "last_completed_session":d,"benchmark_ready":market_ready,"benchmark_recovery":benchmark_recovery,"macro_market_proxy_bps":macro,"low_liquidity_proxy_count":len(low),"cross_section_reference_count":sum(s in f_latest for s in selected),
             "historical_issuers":len(state["historical"]),"historical_waiting":len(names)-len(state["historical"]),"new_historical_issuers":complete,"historical_shocks":sum(x["shocks"] for x in state["historical"].values()),
             "historical_nonshocks":sum(x["nonshocks"] for x in state["historical"].values()),"historical_catalog":[],
