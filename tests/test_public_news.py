@@ -20,6 +20,9 @@ class PublicNews(unittest.TestCase):
         self.assertEqual(e["tier"],"news_lead");self.assertEqual(e["first_seen"],NOW.isoformat())
         self.assertNotIn("title",e)
         self.assertFalse(parse(RAW,"TRT_EKONOMI",NOW,{**NAMES,"CCC.IS":"Ornek Sanayi"}))
+    def test_distinctive_short_name(self):
+        self.assertEqual(len(parse(RAW,"TRT_EKONOMI",NOW,{"AAA.IS":"Ornek Sanayi Yatirim A.S.","BBB.IS":"Diger Sanayi A.S."})),1)
+        self.assertFalse(parse(RAW,"TRT_EKONOMI",NOW,{"AAA.IS":"Ornek Sanayi Yatirim A.S.","BBB.IS":"Ornek Sanayi Ticaret A.S."}))
     def test_cooldown_and_queue_dedup(self):
         calls=[]
         def load(url):
