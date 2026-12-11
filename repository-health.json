@@ -1,0 +1,110 @@
+{
+  "repository": "evsayar33-oss/bist_scanner",
+  "observed_at": "2026-12-11T11:31:43.054607+00:00",
+  "metrics": {
+    "repository_bytes": 1678336,
+    "cache_bytes": 0,
+    "artifact_bytes": 8345,
+    "artifact_count": 7,
+    "release_count": 7,
+    "release_asset_bytes": 18649,
+    "fsi_state_bytes": 1896571,
+    "fsi_receipt_bytes": 41167,
+    "fsi_receipt_count": 9,
+    "fsi_latest_bytes": 5637,
+    "fsi_max_receipt_bytes": 9925
+  },
+  "alerts": [],
+  "errors": [],
+  "repaired": [],
+  "archives": [
+    {
+      "id": 16437699936,
+      "tag": "evidence-archive-32875399"
+    },
+    {
+      "id": 16441282869,
+      "tag": "evidence-archive-32882565"
+    },
+    {
+      "id": 16444248194,
+      "tag": "evidence-archive-32888496"
+    },
+    {
+      "id": 16447615083,
+      "tag": "evidence-archive-32895230"
+    },
+    {
+      "id": 16446636462,
+      "tag": "evidence-archive-32893272"
+    },
+    {
+      "id": 16452418193,
+      "tag": "evidence-archive-32904836"
+    },
+    {
+      "id": 16454196101,
+      "tag": "evidence-archive-32908392"
+    }
+  ],
+  "billing_quota": "unknown: account billing permission required",
+  "cache_inventory": {
+    "listed_bytes": 0,
+    "listed_count": 0,
+    "usage_bytes": 0,
+    "difference_bytes": 0,
+    "status": "MATCHED",
+    "families": {}
+  },
+  "archive_plan": {
+    "lookahead_days": 7.0,
+    "baseline_count": 7,
+    "early_selected": 0,
+    "selected_count": 7,
+    "assumed_service_per_run": 20,
+    "observed_cadence_days": 1.0,
+    "service_basis": "BASELINE_ASSUMPTION",
+    "projected_shortfall_before_action": 0,
+    "required_today": 0,
+    "applied": true,
+    "completed": 7,
+    "early_archived": 0,
+    "pending_selected": 0
+  },
+  "archive_candidates": 7,
+  "archive_pending": 0,
+  "workflow_states": {
+    ".github/workflows/ci.yml": "active",
+    ".github/workflows/critical_incidents.yml": "active",
+    ".github/workflows/fsi.yml": "active",
+    ".github/workflows/repository_guardian.yml": "active",
+    ".github/workflows/research.yml": "active"
+  },
+  "archive_restore": {
+    "status": "VERIFIED",
+    "artifact_id": 16437699936,
+    "tag": "evidence-archive-32875399",
+    "verified_at": "2026-12-11T11:31:43.054607+00:00",
+    "bytes": 1089,
+    "sha256": "cea4b1ce9e357e03902954d6a1555cc6c9935d3e1b076dcd2844c77174029169",
+    "eligible_count": 7
+  },
+  "fsi_checkpoint": {
+    "commit": "bd8ad3f3dc6fd019ed10a7aa7f056d8c10c5e1ff",
+    "format": "manifest"
+  },
+  "operational_warning_budgets": {
+    "repository_bytes": 734003200,
+    "artifact_bytes": 419430400,
+    "cache_bytes": 8589934592,
+    "checkpoint_uncompressed_bytes": 603979776,
+    "v18_logical_replay_bytes": 734003200,
+    "fsi_state_bytes": 100663296,
+    "fsi_latest_bytes": 12000000,
+    "fsi_max_receipt_bytes": 12000000,
+    "fsi_receipt_bytes": 419430400
+  },
+  "large_files": [],
+  "default_branch_commit_age_days": 0,
+  "status": "ok"
+}
