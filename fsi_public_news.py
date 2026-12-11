@@ -13,7 +13,8 @@ FEEDS={
     "TRT_EKONOMI":"https://www.trthaber.com/ekonomi_articles.rss",
     "AA_EKONOMI":"https://www.aa.com.tr/tr/rss/default?cat=ekonomi",
     "IDHA_IS_DUNYASI":"https://www.idha.com.tr/haberler/is-dunyasi/feed/",
-    "POPULER_EKONOMI_SIRKET":"https://www.populerekonomi.com/rss/kategori/sirket-haberleri",
+    "TICARET_HABER_SIRKET":"https://ticarethaber.com/rss/holding",
+    "TURKHA_BORSA":"https://turkha.com/rss/borsa.xml",
 }
 LIMIT=1_000_000
 MAX_QUEUE=300
