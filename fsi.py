@@ -395,11 +395,13 @@ def main():
     events.extend(leads)
     now=datetime.now(timezone.utc)
     sessions=sessions_for(now,state["anchor"])
-    through=sessions[-1] if sessions else None
+    from fsi_equity_recovery import SessionEquityLoader
+    equity_loader=SessionEquityLoader(sessions,now)
     report,receipt=run_cycle(state,names,now,sessions,disclosures=events,
-        price_loader=lambda symbols:daily(symbols,through=through),
-        breadth_loader=lambda symbols:recent_prices(symbols,through=through),
+        price_loader=equity_loader,
+        breadth_loader=lambda symbols:equity_loader(symbols,days=150),
         benchmark_retries=(("YAHOO_TICKER_HISTORY",benchmark_history),("YAHOO_CHART",benchmark_chart)))
+    report["price_coverage"]["equity_exact_retry"]=equity_loader.report()
     report["public_news"]=public_health
     report["ownership_source"]=ownership_public
     report["disclosure_status"]=disclosure_status
