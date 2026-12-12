@@ -1,8 +1,12 @@
 """Bounded provider adapters. No KAP scraping; no raw provider documents persisted."""
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, time, timezone, timedelta
+import json
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo
 import re
 import unicodedata
-from fsi_engine import finite, relative, materiality, key, clock
+from fsi_engine import INDEX, finite, relative, materiality, key, clock, valid
 from event_context import load_disclosures
 
 METRICS = {
@@ -34,21 +38,79 @@ def numeric(v):
         return x if finite(x) else None
     except (ValueError,TypeError,OverflowError):return None
 
-def daily(symbols, days=850):
+def _daily_rows(sub):
+    if sub.index.has_duplicates:return {}
+    rows={}
+    for ts,r in sub.iterrows():
+        values=tuple(numeric(r.get(c)) for c in ("Open","High","Low","Close","Volume"))
+        if all(v is not None for v in values):rows[ts.date().isoformat()]=values
+    return rows
+
+def _session_bounds(session, days):
+    target=date.fromisoformat(session)
+    return target-timedelta(days=days),target+timedelta(days=1)
+
+def daily(symbols, days=850, through=None):
     import yfinance as yf
-    frame=yf.download(symbols,start=(datetime.now(timezone.utc)-timedelta(days=days)).date().isoformat(),interval="1d",auto_adjust=True,actions=False,
+    bounds=({"start":(datetime.now(timezone.utc)-timedelta(days=days)).date().isoformat()} if through is None
+            else dict(zip(("start","end"), map(date.isoformat,_session_bounds(through,days)))))
+    frame=yf.download(symbols,**bounds,interval="1d",auto_adjust=True,actions=False,
                       progress=False,threads=4 if len(symbols)>1 else False,timeout=12,group_by="ticker")
     result={}
     for s in symbols:
         if s not in frame.columns.get_level_values(0):continue
-        sub=frame[s]
-        if sub.index.has_duplicates:continue
-        rows={}
-        for ts,r in sub.iterrows():
-            values=tuple(numeric(r.get(c)) for c in ("Open","High","Low","Close","Volume"))
-            if all(v is not None for v in values):rows[ts.date().isoformat()]=values
+        rows=_daily_rows(frame[s])
+        if through is not None:rows={d:r for d,r in rows.items() if d<=through}
         if rows:result[s]=rows
     return result
+
+def benchmark_history(session):
+    import yfinance as yf
+    start,end=_session_bounds(session,850)
+    frame=yf.Ticker(INDEX).history(start=start.isoformat(),end=end.isoformat(),interval="1d",
+                                  auto_adjust=True,actions=False,timeout=12,raise_errors=True)
+    return {d:r for d,r in _daily_rows(frame).items() if d<=session}
+
+def chart_benchmark_rows(payload, start, session):
+    """Same Yahoo index and adjustment convention; reject cross-symbol or ambiguous bars."""
+    chart=payload["chart"]
+    if chart.get("error") or len(chart.get("result") or [])!=1:return {}
+    data=chart["result"][0]
+    meta=data["meta"]
+    if (meta.get("symbol"),meta.get("exchangeTimezoneName"),meta.get("dataGranularity"))!=(INDEX,"Europe/Istanbul","1d"):
+        return {}
+    tz=ZoneInfo("Europe/Istanbul")
+    stamps=data["timestamp"]
+    q=data["indicators"]["quote"][0]
+    adjusted=data["indicators"]["adjclose"][0]["adjclose"]
+    arrays=[q[c] for c in ("open","high","low","close","volume")]+[adjusted]
+    if not stamps or len(stamps)>900 or any(len(xs)!=len(stamps) for xs in arrays):return {}
+    rows={};seen=set()
+    for stamp, raw in zip(stamps,zip(*arrays)):
+        if type(stamp) is not int:return {}
+        d=datetime.fromtimestamp(stamp,tz).date().isoformat()
+        if not start<=d<=session:continue
+        if d in seen:return {}
+        seen.add(d)
+        o,h,l,c,v,adj=map(numeric,raw)
+        if None in (o,h,l,c,v,adj) or c<=0 or adj<=0:continue
+        ratio=adj/c
+        row=(o*ratio,h*ratio,l*ratio,adj,v)
+        if valid(row):rows[d]=row
+    return rows
+
+def benchmark_chart(session):
+    tz=ZoneInfo("Europe/Istanbul")
+    start,end=_session_bounds(session,850)
+    query=urlencode({"period1":int(datetime.combine(start,time.min,tz).timestamp()),
+                     "period2":int(datetime.combine(end,time.min,tz).timestamp()),
+                     "interval":"1d","includeAdjustedClose":"true"})
+    request=Request(f"https://query1.finance.yahoo.com/v8/finance/chart/{INDEX}?{query}",
+                    headers={"User-Agent":"Mozilla/5.0","Accept":"application/json"})
+    with urlopen(request,timeout=10) as response:
+        payload=response.read(524289)
+    if len(payload)>524288:return {}
+    return chart_benchmark_rows(json.loads(payload),start.isoformat(),session)
 
 def frame_values(frame, names, col):
     for name in names:

@@ -15,7 +15,7 @@ import fsi_ownership as ownership
 import fsi_synthesis as synthesis
 from fsi_exit import observe as observe_exit, overview as exit_overview
 from fsi_discovery import evaluate as discover, attach_event as discovery_event, overview as discovery_overview
-from fsi_sources import daily, snapshot, snapshot_events, news_events, authorized, gdelt_news
+from fsi_sources import daily, snapshot, snapshot_events, news_events, authorized, gdelt_news, benchmark_history, benchmark_chart
 from fsi_public_news import FEEDS as PUBLIC_NEWS_FEEDS,collect as collect_public_news
 
 TR=ZoneInfo("Europe/Istanbul")
@@ -84,12 +84,12 @@ def expand_price_coverage(names, core, series, coverage, session, loader, monoto
     return asked,"MEASURED" if asked else "SESSION_QUEUE_EXHAUSTED"
 
 
-def recent_prices(symbols):
+def recent_prices(symbols, through=None):
     # Covers the existing 20-session shock review plus its 60-session lookback.
-    return daily(symbols,days=150)
+    return daily(symbols,days=150,through=through)
 
 
-def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapshot,news_loader=news_events,disclosures=(),fallback_loader=gdelt_news,clock_now=lambda:datetime.now(timezone.utc),breadth_loader=None, ownership_external=(), ownership_extra=None):
+def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapshot,news_loader=news_events,disclosures=(),fallback_loader=gdelt_news,clock_now=lambda:datetime.now(timezone.utc),breadth_loader=None, ownership_external=(), ownership_extra=None, benchmark_retries=None):
     today=now.astimezone(TR).date().isoformat()
     retire_legacy_pending(state)
     anchor=state["anchor"]; cutoff=(date.fromisoformat(anchor)-timedelta(days=1)).isoformat()
@@ -112,25 +112,31 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
     asked=list(dict.fromkeys(selected+fund+extra))
     asked+=ownership.due_targets(state,asked)
     errors=Counter()
+    d=sessions[-1] if sessions else None
     try: series=price_loader(asked+[INDEX,"TRY=X","GC=F","CL=F"])
     except Exception as exc:
         series={};errors["price_"+type(exc).__name__]+=1
     market=series.get(INDEX,{})
-    d=sessions[-1] if sessions else None
     benchmark_recovery="NOT_NEEDED"
+    benchmark_path="BATCH"
     # A failed batch index request must not freeze the research frontier.
     # Retry the identical benchmark in isolation; never mix benchmark identities.
     if d and not valid(market.get(d)):
         benchmark_recovery="UNAVAILABLE"
-        for attempt in range(2):
+        benchmark_path="UNAVAILABLE"
+        def isolated(_):return price_loader([INDEX]).get(INDEX,{})
+        retries=benchmark_retries if benchmark_retries is not None else (("ISOLATED",isolated),)*2
+        for label, load_benchmark in retries:
             try:
-                candidate=price_loader([INDEX]).get(INDEX,{})
+                candidate=load_benchmark(d)
                 if valid(candidate.get(d)):
-                    series[INDEX]=market=candidate
+                    series[INDEX]=market={day:row for day,row in candidate.items() if day<=d}
                     benchmark_recovery="RECOVERED"
+                    benchmark_path=label
                     break
+                errors["benchmark_"+label.lower()+"_no_exact_session"]+=1
             except Exception as exc:
-                errors["benchmark_retry_"+type(exc).__name__]+=1
+                errors["benchmark_"+label.lower()+"_"+type(exc).__name__]+=1
         if benchmark_recovery=="UNAVAILABLE":errors["benchmark_missing_after_retry"]+=1
     market_ready=bool(d and valid(market.get(d)))
     macro={}
@@ -361,7 +367,7 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
             "fundamental_focus":focus.report(state,focus_names,d,fund_plan),
             "ownership_research":{**ownership.overview(state),"extra_targets":own_extra},
             "motor_synthesis":synthesis.overview(state),
-            "last_completed_session":d,"benchmark_ready":market_ready,"benchmark_recovery":benchmark_recovery,"macro_market_proxy_bps":macro,"low_liquidity_proxy_count":len(low),"cross_section_reference_count":sum(s in f_latest for s in selected),
+            "last_completed_session":d,"benchmark_ready":market_ready,"benchmark_recovery":benchmark_recovery,"benchmark_path":benchmark_path,"macro_market_proxy_bps":macro,"low_liquidity_proxy_count":len(low),"cross_section_reference_count":sum(s in f_latest for s in selected),
             "historical_issuers":len(state["historical"]),"historical_waiting":len(names)-len(state["historical"]),"new_historical_issuers":complete,"historical_shocks":sum(x["shocks"] for x in state["historical"].values()),
             "historical_nonshocks":sum(x["nonshocks"] for x in state["historical"].values()),"historical_catalog":[],
             "all_market_screen_candidates":passing,"forward_repeated_candidates_research_only":forward_candidates,"historical_results":report_stats,"forward_results":forward,"matched_control_results":controls,"archival_event_results":{k:{b:summary(v) for b,v in parts.items()} for k,parts in state.get("archival_event_stats",{}).items() if k.startswith("fundamental:")},
@@ -388,7 +394,12 @@ def main():
     leads,public_health=collect_public_news(state,names,now)
     events.extend(leads)
     now=datetime.now(timezone.utc)
-    report,receipt=run_cycle(state,names,now,sessions_for(now,state["anchor"]),disclosures=events,breadth_loader=recent_prices)
+    sessions=sessions_for(now,state["anchor"])
+    through=sessions[-1] if sessions else None
+    report,receipt=run_cycle(state,names,now,sessions,disclosures=events,
+        price_loader=lambda symbols:daily(symbols,through=through),
+        breadth_loader=lambda symbols:recent_prices(symbols,through=through),
+        benchmark_retries=(("YAHOO_TICKER_HISTORY",benchmark_history),("YAHOO_CHART",benchmark_chart)))
     report["public_news"]=public_health
     report["ownership_source"]=ownership_public
     report["disclosure_status"]=disclosure_status
