@@ -25,3 +25,14 @@ jobs:
           d=datetime(2026,12,10,12,tzinfo=timezone.utc)
           assert d.date() in calendar(d)
           PY
+      - name: Validate Guardian and benchmark two pinned FSI checkpoint versions
+        if: github.ref_name == 'fix/fsi-content-addressed-checkpoint-20261212'
+        run: |
+          set -euo pipefail
+          python scripts/test_repo_guardian.py
+          git fetch --depth=2 origin refs/heads/fsi-state
+          head=$(git rev-parse FETCH_HEAD)
+          prior=$(git rev-parse "$head^")
+          git worktree add --detach "$RUNNER_TEMP/fsi-bench-prior" "$prior"
+          git worktree add --detach "$RUNNER_TEMP/fsi-bench-current" "$head"
+          python scripts/fsi_checkpoint_benchmark.py "$RUNNER_TEMP/fsi-bench-prior" "$RUNNER_TEMP/fsi-bench-current"
