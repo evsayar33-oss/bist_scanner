@@ -405,6 +405,8 @@ def main():
     report["public_news"]=public_health
     report["ownership_source"]=ownership_public
     report["disclosure_status"]=disclosure_status
+    from universe import observe_directory
+    report["directory_observations"]=observe_directory(state,names,now)
     persist(sp,state);persist(out/"latest.json",report);persist(out/"receipt.json",receipt)
     print(json.dumps({k:v for k,v in report.items() if k not in ("historical_results","forward_results","matched_control_results","archival_event_results","historical_catalog","shocks")},indent=2))
 
