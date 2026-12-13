@@ -1,6 +1,6 @@
 {
   "repository": "evsayar33-oss/bist_scanner",
-  "observed_at": "2026-12-13T18:20:00.887947+00:00",
+  "observed_at": "2026-12-13T18:47:18.701801+00:00",
   "metrics": {
     "repository_bytes": 2464768,
     "cache_bytes": 0,
@@ -367,6 +367,16 @@
         },
         "sha256": "51e740f4e6baa93ba54440c61fd7d2ba4c0b78d818971af6123aa3c0f13240f1"
       },
+      "847d840dcf3f6bc25f23eda75cbcb22dc7852365": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "919ed383151113cbe6f6320852b6d1e2845733df707a73501e77ee8bbb805c28"
+      },
       "867f72fd2202294b70004459eaedb55876d5cae2": {
         "rows": [],
         "recovery": {
@@ -426,6 +436,16 @@
           "compressed_bytes": 0
         },
         "sha256": "99f76417a18437f7418b420d081deb54a59ba897c666cec7af3cdcaf3ebebc6e"
+      },
+      "e47a15013ef546f22f9340cb5b36b29d5e03224a": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "028a1c217e70f1f381222fb9399d3a8ec57512429fe1c40badabc3a7c856617c"
       },
       "b60952cb37c39a4f68296135a76dab68f0e2bd83": {
         "rows": [],
@@ -507,7 +527,7 @@
         },
         "sha256": "b24dbddd7314d53b19914e817263e5cc1951d4ee6b4fe4359255b3dc6ac3b10e"
       },
-      "6558aaa67639ab4d8b53753fc87c0d1dedf0bce9": {
+      "515c4cb3f13d7a2f5767d9c4229c81cc638f5d28": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -515,7 +535,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "a66e10538ec5c4bd1634fc729c14d3f336ac4ac36e7128f8f4e22cbd246e85ff"
+        "sha256": "33eadd343ccb40906e9b8d41901bb2776b93056351f733c1639f6d4d640d0477"
       },
       "adea9ced1a3e72f30dcc9e3d68ff331b6bddf81e": {
         "rows": [],
@@ -527,7 +547,7 @@
         },
         "sha256": "748c235ef865ca74746fb1120ccdecaf6e43c84553f7f3929cd4611ddc689dd8"
       },
-      "d799c77eedd0c4bb8a8e247c6478b446c3b5f07a": {
+      "4c86fbea742b9147b65ba2a4e27c34ed23997a0c": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -535,7 +555,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "518f2ee2beadaaed52d998e903e5e300f01f85e910f7e0ba366946df5c2bce0c"
+        "sha256": "d392c89cdf3ff87fc039cee0f5f3190c2f43f6ad9cf5cad25d914993f265f64a"
       },
       "be6b8750b2314053bfd8c0dc864a73dbc7ca55e5": {
         "rows": [],
@@ -550,10 +570,10 @@
     }
   },
   "branch_tree_scan": {
-    "fetched": 3,
-    "reused": 40,
+    "fetched": 4,
+    "reused": 41,
     "incomplete": 0,
-    "cached_heads": 43
+    "cached_heads": 45
   },
   "recovery_tree_capacity": {
     "status": "MEASURED",
@@ -601,7 +621,7 @@
         }
       },
       {
-        "observed_at": "2026-12-13T18:20:00.887947+00:00",
+        "observed_at": "2026-12-13T18:47:18.701801+00:00",
         "metrics": {
           "repository_bytes": 2464768,
           "cache_bytes": 0,
