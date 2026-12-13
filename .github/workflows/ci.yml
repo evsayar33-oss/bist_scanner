@@ -26,7 +26,7 @@ jobs:
           assert d.date() in calendar(d)
           PY
       - name: Validate Guardian and benchmark two pinned FSI checkpoint versions
-        if: github.ref_name == 'fix/fsi-content-addressed-checkpoint-20261212'
+        if: github.ref_name == 'fix/fsi-content-addressed-checkpoint-20261212' || github.ref_name == 'fix/fsi-early-delta-20261214'
         run: |
           set -euo pipefail
           python scripts/test_repo_guardian.py
