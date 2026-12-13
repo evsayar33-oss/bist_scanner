@@ -1,18 +1,18 @@
 {
   "repository": "evsayar33-oss/bist_scanner",
-  "observed_at": "2026-12-13T18:47:18.701801+00:00",
+  "observed_at": "2026-12-13T19:58:06.412644+00:00",
   "metrics": {
-    "repository_bytes": 2464768,
+    "repository_bytes": 2604032,
     "cache_bytes": 0,
     "artifact_bytes": 11641,
     "artifact_count": 17,
     "release_count": 7,
     "release_asset_bytes": 18649,
-    "fsi_state_bytes": 2778306,
-    "fsi_transport_bytes": 2778306,
-    "fsi_receipt_bytes": 335631,
-    "fsi_receipt_count": 32,
-    "fsi_latest_bytes": 9504,
+    "fsi_state_bytes": 2794582,
+    "fsi_transport_bytes": 2794582,
+    "fsi_receipt_bytes": 338285,
+    "fsi_receipt_count": 33,
+    "fsi_latest_bytes": 9766,
     "fsi_max_receipt_bytes": 126437,
     "recovery_store_largest_tree_bytes": 3,
     "recovery_store_max_file_bytes": 3
@@ -76,6 +76,7 @@
   },
   "archive_candidates": 0,
   "archive_pending": 0,
+  "workflow_repair_receipts": [],
   "workflow_states": {
     ".github/workflows/ci.yml": "active",
     ".github/workflows/critical_incidents.yml": "active",
@@ -97,7 +98,7 @@
     "nominal_sweep_days": 49
   },
   "fsi_checkpoint": {
-    "commit": "ff65a528d4240d2de60246dbf3002a435c1415e3",
+    "commit": "6b19c50be40f1bc2b3a5111ade96066b6680da61",
     "format": "manifest"
   },
   "operational_warning_budgets": {
@@ -307,6 +308,16 @@
         },
         "sha256": "33932625a1c67f643e07fb89b5180d1cfecc81fefda2251aa44b920875d0554f"
       },
+      "ab9139b12205d490eb29202fae303e9f129f8abd": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "4b74472a716fef165b5f9c650266fc1192c4cc3c5cbb71e724dd6b0e2c3f2c27"
+      },
       "71ad2097b0fbf4077ab6897ea9b091f950416c09": {
         "rows": [],
         "recovery": {
@@ -386,6 +397,16 @@
           "compressed_bytes": 0
         },
         "sha256": "321bf67de774e083ecbaa66a300cddd54247fcb7fca3c4aa00cd2ecc4218bb9f"
+      },
+      "4c0eb142435b18fac0e460992760f104bf065249": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "2d6e78c08cbf13b33928bd4c644a41d090cb07380c09d4c4adcccb14d69dad3a"
       },
       "38ce79e25808452cf4101d6713d14988a3c316fb": {
         "rows": [],
@@ -517,7 +538,7 @@
         },
         "sha256": "0d6c30201247345efec39d143bdddf5993313e055e1c1886324f0bec2639331c"
       },
-      "ff65a528d4240d2de60246dbf3002a435c1415e3": {
+      "6b19c50be40f1bc2b3a5111ade96066b6680da61": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -525,9 +546,9 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "b24dbddd7314d53b19914e817263e5cc1951d4ee6b4fe4359255b3dc6ac3b10e"
+        "sha256": "cc1f4a1defd0dc55f21a17f41e937637b8270fd66cf5e4e32da72c63ff8d62a2"
       },
-      "515c4cb3f13d7a2f5767d9c4229c81cc638f5d28": {
+      "142df294667cd3fbb326d9a3ecccc9a6e9a55495": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -535,7 +556,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "33eadd343ccb40906e9b8d41901bb2776b93056351f733c1639f6d4d640d0477"
+        "sha256": "151f757d2589779c5f9988cf2483fcf4a09eed313675b1f5068f1b7a68e21235"
       },
       "adea9ced1a3e72f30dcc9e3d68ff331b6bddf81e": {
         "rows": [],
@@ -547,7 +568,7 @@
         },
         "sha256": "748c235ef865ca74746fb1120ccdecaf6e43c84553f7f3929cd4611ddc689dd8"
       },
-      "4c86fbea742b9147b65ba2a4e27c34ed23997a0c": {
+      "410fc43a8c6914d2301b8498be9958cb2d722ac3": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -555,7 +576,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "d392c89cdf3ff87fc039cee0f5f3190c2f43f6ad9cf5cad25d914993f265f64a"
+        "sha256": "db52813718a880d7e7deb1cb2c1f688af51e3f0729c18f2a37860cb9bbd80fc8"
       },
       "be6b8750b2314053bfd8c0dc864a73dbc7ca55e5": {
         "rows": [],
@@ -570,10 +591,10 @@
     }
   },
   "branch_tree_scan": {
-    "fetched": 4,
-    "reused": 41,
+    "fetched": 5,
+    "reused": 42,
     "incomplete": 0,
-    "cached_heads": 45
+    "cached_heads": 47
   },
   "recovery_tree_capacity": {
     "status": "MEASURED",
@@ -621,15 +642,15 @@
         }
       },
       {
-        "observed_at": "2026-12-13T18:47:18.701801+00:00",
+        "observed_at": "2026-12-13T19:58:06.412644+00:00",
         "metrics": {
-          "repository_bytes": 2464768,
+          "repository_bytes": 2604032,
           "cache_bytes": 0,
           "artifact_bytes": 11641,
           "release_asset_bytes": 18649,
-          "fsi_state_bytes": 2778306,
-          "fsi_receipt_bytes": 335631,
-          "fsi_latest_bytes": 9504,
+          "fsi_state_bytes": 2794582,
+          "fsi_receipt_bytes": 338285,
+          "fsi_latest_bytes": 9766,
           "fsi_max_receipt_bytes": 126437,
           "recovery_store_largest_tree_bytes": 3,
           "recovery_store_max_file_bytes": 3
@@ -654,7 +675,7 @@
       "fsi_latest_bytes": {
         "samples": 3,
         "intervals": 2,
-        "current_bytes": 9504,
+        "current_bytes": 9766,
         "warning_budget_bytes": 12000000,
         "basis": "INSUFFICIENT_HISTORY"
       },
@@ -668,14 +689,14 @@
       "fsi_receipt_bytes": {
         "samples": 3,
         "intervals": 2,
-        "current_bytes": 335631,
+        "current_bytes": 338285,
         "warning_budget_bytes": 419430400,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "fsi_state_bytes": {
         "samples": 3,
         "intervals": 2,
-        "current_bytes": 2778306,
+        "current_bytes": 2794582,
         "warning_budget_bytes": 100663296,
         "basis": "INSUFFICIENT_HISTORY"
       },
@@ -703,7 +724,7 @@
       "repository_bytes": {
         "samples": 3,
         "intervals": 2,
-        "current_bytes": 2464768,
+        "current_bytes": 2604032,
         "warning_budget_bytes": 734003200,
         "basis": "INSUFFICIENT_HISTORY"
       }
