@@ -1,8 +1,8 @@
 {
   "repository": "evsayar33-oss/bist_scanner",
-  "observed_at": "2026-12-13T20:35:53.495566+00:00",
+  "observed_at": "2026-12-13T22:16:59.535254+00:00",
   "metrics": {
-    "repository_bytes": 2604032,
+    "repository_bytes": 2825216,
     "cache_bytes": 0,
     "artifact_bytes": 11641,
     "artifact_count": 17,
@@ -17,7 +17,9 @@
     "recovery_store_largest_tree_bytes": 3,
     "recovery_store_max_file_bytes": 3
   },
-  "alerts": [],
+  "alerts": [
+    "Native research receipt: UNVERIFIED"
+  ],
   "errors": [],
   "repaired": [],
   "archives": [
@@ -373,6 +375,16 @@
         },
         "sha256": "5ba1031cedb6102d46fc7d76d50f1431a805dd32290a94e95eb341f1387ccb52"
       },
+      "6473713dc3fbdba9d38d7595ea6036a9996e80d9": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "bb22b3f3753ac442aaf5dc547f782ec4e790a1de342c4c288a8be929b2564ab8"
+      },
       "5aebbc1e6735a02632ad33154da7f4e1082f680d": {
         "rows": [],
         "recovery": {
@@ -603,7 +615,7 @@
         },
         "sha256": "748c235ef865ca74746fb1120ccdecaf6e43c84553f7f3929cd4611ddc689dd8"
       },
-      "cc1492c17cfef28d6b960daff93792f222ea1896": {
+      "d690c625208c3f5cfad687039a473ba43c321c07": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -611,7 +623,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "8faa3977ffbba9ad7319ec879f31629f215a111b3a29e481f63ba242bdaaf97c"
+        "sha256": "39a239aa929a7da05b781467f31486b2cabf1f8d8a8d3a1cf0326485b7c0994f"
       },
       "be6b8750b2314053bfd8c0dc864a73dbc7ca55e5": {
         "rows": [],
@@ -626,10 +638,10 @@
     }
   },
   "branch_tree_scan": {
-    "fetched": 3,
-    "reused": 47,
+    "fetched": 2,
+    "reused": 49,
     "incomplete": 0,
-    "cached_heads": 50
+    "cached_heads": 51
   },
   "recovery_tree_capacity": {
     "status": "MEASURED",
@@ -652,7 +664,7 @@
     "schema": 1,
     "status": "UNVERIFIED",
     "reason": "ValueError",
-    "unverified_streak": 1,
+    "unverified_streak": 2,
     "last_verified": null,
     "research_effectiveness_verified": false,
     "trade_authorized": false
@@ -686,9 +698,9 @@
         }
       },
       {
-        "observed_at": "2026-12-13T20:35:53.495566+00:00",
+        "observed_at": "2026-12-13T22:16:59.535254+00:00",
         "metrics": {
-          "repository_bytes": 2604032,
+          "repository_bytes": 2825216,
           "cache_bytes": 0,
           "artifact_bytes": 11641,
           "release_asset_bytes": 18649,
@@ -768,7 +780,7 @@
       "repository_bytes": {
         "samples": 3,
         "intervals": 2,
-        "current_bytes": 2604032,
+        "current_bytes": 2825216,
         "warning_budget_bytes": 734003200,
         "basis": "INSUFFICIENT_HISTORY"
       }
@@ -789,5 +801,5 @@
     "items": {}
   },
   "default_branch_commit_age_days": 0,
-  "status": "ok"
+  "status": "attention"
 }
