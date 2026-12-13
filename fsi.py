@@ -89,7 +89,7 @@ def recent_prices(symbols, through=None):
     return daily(symbols,days=150,through=through)
 
 
-def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapshot,news_loader=news_events,disclosures=(),fallback_loader=gdelt_news,clock_now=lambda:datetime.now(timezone.utc),breadth_loader=None, ownership_external=(), ownership_extra=None, benchmark_retries=None):
+def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapshot,news_loader=news_events,disclosures=(),fallback_loader=gdelt_news,clock_now=lambda:datetime.now(timezone.utc),breadth_loader=None, ownership_external=(), ownership_extra=None, benchmark_retries=None, peer_candidates=()):
     today=now.astimezone(TR).date().isoformat()
     retire_legacy_pending(state)
     anchor=state["anchor"]; cutoff=(date.fromisoformat(anchor)-timedelta(days=1)).isoformat()
@@ -169,7 +169,7 @@ def run_cycle(state,names,now,sessions,price_loader=daily,snapshot_loader=snapsh
     # same cohort cutoff is computed with prior volumes only.
     todo=[s for s in selected if s not in state["historical"] and s in series]
     complete=0
-    discovery_receipts=discover(state)
+    discovery_receipts=discover(state,peer_candidates=peer_candidates)
     if market_ready:
         cutoffs={}
         for i,day in enumerate(sessions):
@@ -383,6 +383,8 @@ def main():
     out=Path(a.dir);out.mkdir(parents=True,exist_ok=True);sp=out/"state.json"
     state=json.loads(sp.read_text()) if sp.exists() else fresh_state(today)
     if state["version"]!=VERSION:raise ValueError("FSI schema mismatch")
+    from fsi_peer_learning import collect as peer_collect
+    peer_candidates,peer_status=peer_collect("US_SCANNER",now)
     from fsi_feed import configured_feed
     events,disclosure_status=configured_feed(now)
     if a.authorized_disclosures:
@@ -400,7 +402,8 @@ def main():
     report,receipt=run_cycle(state,names,now,sessions,disclosures=events,
         price_loader=equity_loader,
         breadth_loader=lambda symbols:equity_loader(symbols,days=150),
-        benchmark_retries=(("YAHOO_TICKER_HISTORY",benchmark_history),("YAHOO_CHART",benchmark_chart)))
+        benchmark_retries=(("YAHOO_TICKER_HISTORY",benchmark_history),("YAHOO_CHART",benchmark_chart)),peer_candidates=peer_candidates)
+    report["discovery"]["peer_source"]=peer_status
     report["price_coverage"]["equity_exact_retry"]=equity_loader.report()
     report["public_news"]=public_health
     report["ownership_source"]=ownership_public

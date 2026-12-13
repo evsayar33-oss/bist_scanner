@@ -17,6 +17,7 @@ SCHEMA = "fsi.checkpoint.v1"
 PART = re.compile(r"checkpoint/part-[0-9]{6}\.bin")
 CHUNK = re.compile(r"checkpoint/chunk-[0-9a-f]{64}\.bin")
 ANCHOR_AT = 8 * MIB
+EARLY_DELTA_AT = 1 * MIB  # measured compression benefit required below normal split
 ANCHOR_MIN = MIB // 4
 LAYOUT = "anchored-sha256-v1"
 PARTITION_LAYOUT = "canonical-key-buckets-v1"
@@ -402,16 +403,13 @@ def pack(source, store, receipt_path=None):
     reused_bytes = 0
     delta_meta={}
     candidate=None
-    if state["bytes"]>SPLIT_AT and state["bytes"]>=ANCHOR_AT:
+    if (state["bytes"]>SPLIT_AT and state["bytes"]>=ANCHOR_AT) or state["bytes"]>=EARLY_DELTA_AT:
         try:
             candidate=delta_candidate(store,source.read_bytes())
         except (json.JSONDecodeError,UnicodeError):
             # Noncanonical bytes still have a proven fixed transport.
             candidate=None
-    if state["bytes"] <= SPLIT_AT:
-        atomic_bytes(store / "state.json", source.read_bytes())
-        changed_bytes = state["bytes"]
-    elif candidate:
+    if candidate:
         layout = DELTA_LAYOUT
         chunks,delta_meta=candidate
         for location,chunk in chunks:
@@ -426,6 +424,9 @@ def pack(source, store, receipt_path=None):
                 changed_bytes += len(chunk)
             parts.append({**location,"path": name, "file": info})
         (store / "state.json").unlink(missing_ok=True)
+    elif state["bytes"] <= SPLIT_AT:
+        atomic_bytes(store / "state.json", source.read_bytes())
+        changed_bytes = state["bytes"]
     else:
         with source.open("rb") as stream:
             i = 0
@@ -464,7 +465,8 @@ def pack(source, store, receipt_path=None):
         checked(target, state)
     print(json.dumps({"checkpoint":"SHA256_VERIFIED","logical_bytes":state["bytes"],"parts":len(parts),
                       "sha256":state["sha256"],"layout":layout or "legacy-fixed",
-                      "new_chunk_bytes":changed_bytes,"reused_chunk_bytes":reused_bytes},sort_keys=True))
+                      "new_chunk_bytes":changed_bytes,"reused_chunk_bytes":reused_bytes,
+                      "active_payload_bytes":sum({p["path"]:p["file"]["bytes"] for p in parts}.values()) if parts else state["bytes"]},sort_keys=True))
 
 
 def main():

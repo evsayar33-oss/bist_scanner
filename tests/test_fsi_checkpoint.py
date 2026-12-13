@@ -26,6 +26,26 @@ class Checkpoints(unittest.TestCase):
         self.assertEqual(c.restore(self.store,self.output),"SHA256_VERIFIED")
         self.assertEqual(self.source.read_bytes(),self.output.read_bytes())
 
+    def test_early_delta_saves_active_payload_and_preserves_every_byte(self):
+        import json
+        with patch.object(c,"EARLY_DELTA_AT",256):
+            old={"rows":{f"k{i}":{"outcome":"pending","data":"repeat"*50} for i in range(500)}}
+            self.source.write_bytes(c.canonical(old)+b"\n")
+            (self.store/"state.json").write_bytes(self.source.read_bytes())
+            c.pack(self.source,self.store)
+            a=json.loads((self.store/"checkpoint.json").read_text())
+            self.assertEqual(a["layout"],c.DELTA_LAYOUT)
+            self.assertLess(sum(p["file"]["bytes"] for p in a["parts"]),a["state"]["bytes"]*.75)
+            self.assertEqual(c.restore(self.store,self.output),"SHA256_VERIFIED")
+            self.assertEqual(self.source.read_bytes(),self.output.read_bytes())
+            old["rows"]["k0"]["outcome"]="negative"
+            self.source.write_bytes(c.canonical(old)+b"\n")
+            c.pack(self.source,self.store)
+            b=json.loads((self.store/"checkpoint.json").read_text())
+            self.assertEqual(a["base"],b["base"])
+            self.assertEqual(c.restore(self.store,self.output),"SHA256_VERIFIED")
+            self.assertEqual(self.source.read_bytes(),self.output.read_bytes())
+
     def test_split_reuse_and_shrink(self):
         with patch.object(c,"SPLIT_AT",8),patch.object(c,"SHARD_BYTES",8):
             c.pack(self.source,self.store)
