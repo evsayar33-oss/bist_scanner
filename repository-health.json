@@ -1,25 +1,23 @@
 {
   "repository": "evsayar33-oss/bist_scanner",
-  "observed_at": "2026-12-13T22:39:36.943970+00:00",
+  "observed_at": "2026-12-14T09:11:53.495638+00:00",
   "metrics": {
-    "repository_bytes": 2825216,
+    "repository_bytes": 3511296,
     "cache_bytes": 0,
-    "artifact_bytes": 11641,
-    "artifact_count": 17,
+    "artifact_bytes": 12034,
+    "artifact_count": 18,
     "release_count": 7,
     "release_asset_bytes": 18649,
-    "fsi_state_bytes": 2809232,
-    "fsi_transport_bytes": 2809232,
-    "fsi_receipt_bytes": 340808,
-    "fsi_receipt_count": 34,
-    "fsi_latest_bytes": 9645,
+    "fsi_state_bytes": 2824790,
+    "fsi_transport_bytes": 631466,
+    "fsi_receipt_bytes": 343310,
+    "fsi_receipt_count": 35,
+    "fsi_latest_bytes": 10016,
     "fsi_max_receipt_bytes": 126437,
     "recovery_store_largest_tree_bytes": 3,
     "recovery_store_max_file_bytes": 3
   },
-  "alerts": [
-    "Native research receipt: UNVERIFIED"
-  ],
+  "alerts": [],
   "errors": [],
   "repaired": [],
   "archives": [
@@ -105,7 +103,7 @@
     "nominal_sweep_excludes_retries": true
   },
   "fsi_checkpoint": {
-    "commit": "9de96494e4225f04146c0bcd98a4a533b4894f6b",
+    "commit": "da9c75ff12d9bee950819da5e1c7136ac0db6d44",
     "format": "manifest"
   },
   "operational_warning_budgets": {
@@ -395,6 +393,16 @@
         },
         "sha256": "bb22b3f3753ac442aaf5dc547f782ec4e790a1de342c4c288a8be929b2564ab8"
       },
+      "8eccfb068f8b142271028da575db73ef6e2ea788": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "7e86943bb0c180757e0389859a642d84c7502b369a3d2f588406eacb5f50c34a"
+      },
       "5aebbc1e6735a02632ad33154da7f4e1082f680d": {
         "rows": [],
         "recovery": {
@@ -595,7 +603,7 @@
         },
         "sha256": "0d6c30201247345efec39d143bdddf5993313e055e1c1886324f0bec2639331c"
       },
-      "9de96494e4225f04146c0bcd98a4a533b4894f6b": {
+      "da9c75ff12d9bee950819da5e1c7136ac0db6d44": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -603,9 +611,9 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "14cfbfeef43782cbde4cfcf1b1327c54cd27769d106d8238bca1718b496808c0"
+        "sha256": "4acc57378dbaeb726b2b67352c34b042e289c981bf5a30e9180ba358729a52a3"
       },
-      "53fc382346a6a8c18ca1e141a25662d925ac498b": {
+      "08dcbc7beccd8a9d34da3c1234f9cba4af294985": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -613,7 +621,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "31065986fa59abf1825cb7fe9acce1ef9fb8a934a20f57214e84282e8d9df8cc"
+        "sha256": "c1d2a40641102a4a524d00b6f350ed7934089df099561ad086066c7293f760fa"
       },
       "adea9ced1a3e72f30dcc9e3d68ff331b6bddf81e": {
         "rows": [],
@@ -625,7 +633,7 @@
         },
         "sha256": "748c235ef865ca74746fb1120ccdecaf6e43c84553f7f3929cd4611ddc689dd8"
       },
-      "0110f2643f64288bc30670c9276f9478542e5a41": {
+      "e1391e369bd7d09b19bb18dce942cfd466bce477": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -633,7 +641,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "1c25190c6e155688ac3ffb48385c8ca5d2e59733ed8d189273f9e24335b372a8"
+        "sha256": "3307f9d9efb908591cedc1a0576bf34f6d5c345237719c0b895d754969b1dd2c"
       },
       "be6b8750b2314053bfd8c0dc864a73dbc7ca55e5": {
         "rows": [],
@@ -648,10 +656,10 @@
     }
   },
   "branch_tree_scan": {
-    "fetched": 3,
+    "fetched": 4,
     "reused": 49,
     "incomplete": 0,
-    "cached_heads": 52
+    "cached_heads": 53
   },
   "recovery_tree_capacity": {
     "status": "MEASURED",
@@ -672,12 +680,42 @@
   "large_files": [],
   "native_evidence_health": {
     "schema": 1,
-    "status": "UNVERIFIED",
-    "reason": "ValueError",
-    "unverified_streak": 3,
-    "last_verified": null,
+    "status": "FRESH_RECEIPT",
+    "source_ref": "fsi-state",
+    "source_path": "latest.json",
+    "receipt_pin": "1862ceed25af8620094ff94dc3de4b43c2525043",
+    "observed_at": "2026-12-13T22:40:14.591671+00:00",
+    "age_hours": 10.53,
+    "freshness_budget_hours": 96,
+    "source_counts": {
+      "discovery.cycle": 30,
+      "discovery.unique_recipes": 180,
+      "price_ever": 565,
+      "fundamental_ever": 306
+    },
+    "source_labels": {
+      "status": "PRICE_COHORT_READY",
+      "disclosure_status": "AUTHORIZED_FEED_NOT_CONFIGURED",
+      "authorized_feed": "NO_AUTHORIZED_EVENTS_OBSERVED",
+      "ownership_source.status": "READY"
+    },
+    "source_failure": false,
     "research_effectiveness_verified": false,
-    "trade_authorized": false
+    "trade_authorized": false,
+    "publication_progress": "FIRST_VERIFIED_RECEIPT",
+    "counter_deltas": {},
+    "unverified_streak": 0,
+    "last_verified": {
+      "receipt_pin": "1862ceed25af8620094ff94dc3de4b43c2525043",
+      "observed_at": "2026-12-13T22:40:14.591671+00:00",
+      "status": "FRESH_RECEIPT",
+      "source_counts": {
+        "discovery.cycle": 30,
+        "discovery.unique_recipes": 180,
+        "price_ever": 565,
+        "fundamental_ever": 306
+      }
+    }
   },
   "capacity_history": {
     "schema": 1,
@@ -721,76 +759,91 @@
           "recovery_store_largest_tree_bytes": 3,
           "recovery_store_max_file_bytes": 3
         }
+      },
+      {
+        "observed_at": "2026-12-14T09:11:53.495638+00:00",
+        "metrics": {
+          "repository_bytes": 3511296,
+          "cache_bytes": 0,
+          "artifact_bytes": 12034,
+          "release_asset_bytes": 18649,
+          "fsi_state_bytes": 2824790,
+          "fsi_receipt_bytes": 343310,
+          "fsi_latest_bytes": 10016,
+          "fsi_max_receipt_bytes": 126437,
+          "recovery_store_largest_tree_bytes": 3,
+          "recovery_store_max_file_bytes": 3
+        }
       }
     ],
     "forecasts": {
       "artifact_bytes": {
-        "samples": 3,
+        "samples": 4,
         "intervals": 2,
-        "current_bytes": 11641,
+        "current_bytes": 12034,
         "warning_budget_bytes": 419430400,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "cache_bytes": {
-        "samples": 3,
+        "samples": 4,
         "intervals": 2,
         "current_bytes": 0,
         "warning_budget_bytes": 8589934592,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "fsi_latest_bytes": {
-        "samples": 3,
+        "samples": 4,
         "intervals": 2,
-        "current_bytes": 9645,
+        "current_bytes": 10016,
         "warning_budget_bytes": 12000000,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "fsi_max_receipt_bytes": {
-        "samples": 3,
+        "samples": 4,
         "intervals": 2,
         "current_bytes": 126437,
         "warning_budget_bytes": 12000000,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "fsi_receipt_bytes": {
-        "samples": 3,
+        "samples": 4,
         "intervals": 2,
-        "current_bytes": 340808,
+        "current_bytes": 343310,
         "warning_budget_bytes": 419430400,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "fsi_state_bytes": {
-        "samples": 3,
+        "samples": 4,
         "intervals": 2,
-        "current_bytes": 2809232,
+        "current_bytes": 2824790,
         "warning_budget_bytes": 100663296,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "recovery_store_largest_tree_bytes": {
-        "samples": 1,
+        "samples": 2,
         "intervals": 0,
         "current_bytes": 3,
         "warning_budget_bytes": 67108864,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "recovery_store_max_file_bytes": {
-        "samples": 1,
+        "samples": 2,
         "intervals": 0,
         "current_bytes": 3,
         "warning_budget_bytes": 16777216,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "release_asset_bytes": {
-        "samples": 1,
+        "samples": 2,
         "intervals": 0,
         "current_bytes": 18649,
         "warning_budget_bytes": null,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "repository_bytes": {
-        "samples": 3,
+        "samples": 4,
         "intervals": 2,
-        "current_bytes": 2825216,
+        "current_bytes": 3511296,
         "warning_budget_bytes": 734003200,
         "basis": "INSUFFICIENT_HISTORY"
       }
@@ -811,5 +864,5 @@
     "items": {}
   },
   "default_branch_commit_age_days": 0,
-  "status": "attention"
+  "status": "ok"
 }
