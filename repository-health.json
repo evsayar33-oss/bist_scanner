@@ -1,6 +1,6 @@
 {
   "repository": "evsayar33-oss/bist_scanner",
-  "observed_at": "2026-12-14T09:11:53.495638+00:00",
+  "observed_at": "2026-12-14T09:47:26.656711+00:00",
   "metrics": {
     "repository_bytes": 3511296,
     "cache_bytes": 0,
@@ -182,6 +182,16 @@
           "compressed_bytes": 0
         },
         "sha256": "00388da931c5855825a71c89d4d60574effcb1ba5086870debbf6af5f10a4cdb"
+      },
+      "aebdec4cdd2e887910974cb2fcdecfbb6a9a4f8e": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "0ea755db7da0ba424907bbde20c510c13f287f7877775fa47ef8b69dc17c264e"
       },
       "594e9818ca4cabbe600f95575b65c809914c23eb": {
         "rows": [],
@@ -613,7 +623,7 @@
         },
         "sha256": "4acc57378dbaeb726b2b67352c34b042e289c981bf5a30e9180ba358729a52a3"
       },
-      "08dcbc7beccd8a9d34da3c1234f9cba4af294985": {
+      "224a13eeece7d087bd846fe5b756d9ad0c207b78": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -621,7 +631,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "c1d2a40641102a4a524d00b6f350ed7934089df099561ad086066c7293f760fa"
+        "sha256": "98ae51ddbc3d5c0aa486ee4e2c8bc7f40b433aa4324689d909dc9b1f3e05587e"
       },
       "adea9ced1a3e72f30dcc9e3d68ff331b6bddf81e": {
         "rows": [],
@@ -633,7 +643,7 @@
         },
         "sha256": "748c235ef865ca74746fb1120ccdecaf6e43c84553f7f3929cd4611ddc689dd8"
       },
-      "e1391e369bd7d09b19bb18dce942cfd466bce477": {
+      "7f2c8bb362e72c8387d678c33801bc86eed62480": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -641,7 +651,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "3307f9d9efb908591cedc1a0576bf34f6d5c345237719c0b895d754969b1dd2c"
+        "sha256": "526988bb41372f5dac1499764e5df2c162208bdb5574af572c623c142c74fd60"
       },
       "be6b8750b2314053bfd8c0dc864a73dbc7ca55e5": {
         "rows": [],
@@ -656,10 +666,10 @@
     }
   },
   "branch_tree_scan": {
-    "fetched": 4,
-    "reused": 49,
+    "fetched": 3,
+    "reused": 51,
     "incomplete": 0,
-    "cached_heads": 53
+    "cached_heads": 54
   },
   "recovery_tree_capacity": {
     "status": "MEASURED",
@@ -685,7 +695,7 @@
     "source_path": "latest.json",
     "receipt_pin": "1862ceed25af8620094ff94dc3de4b43c2525043",
     "observed_at": "2026-12-13T22:40:14.591671+00:00",
-    "age_hours": 10.53,
+    "age_hours": 11.12,
     "freshness_budget_hours": 96,
     "source_counts": {
       "discovery.cycle": 30,
@@ -702,8 +712,13 @@
     "source_failure": false,
     "research_effectiveness_verified": false,
     "trade_authorized": false,
-    "publication_progress": "FIRST_VERIFIED_RECEIPT",
-    "counter_deltas": {},
+    "publication_progress": "UNCHANGED_RECEIPT",
+    "counter_deltas": {
+      "discovery.cycle": 0,
+      "discovery.unique_recipes": 0,
+      "price_ever": 0,
+      "fundamental_ever": 0
+    },
     "unverified_streak": 0,
     "last_verified": {
       "receipt_pin": "1862ceed25af8620094ff94dc3de4b43c2525043",
@@ -761,7 +776,7 @@
         }
       },
       {
-        "observed_at": "2026-12-14T09:11:53.495638+00:00",
+        "observed_at": "2026-12-14T09:47:26.656711+00:00",
         "metrics": {
           "repository_bytes": 3511296,
           "cache_bytes": 0,
