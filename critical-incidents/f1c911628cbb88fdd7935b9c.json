@@ -3,15 +3,15 @@
     "schema": "ops-critical.v1",
     "repository": "evsayar33-oss/bist_scanner",
     "incident_id": "f1c911628cbb88fdd7935b9c",
-    "state": "OPEN",
+    "state": "RESOLVED",
     "reason": "GUARDIAN_FAILED",
     "component": "repository_guardian",
-    "observed_at_utc": "2026-12-15T02:43:33.796934+00:00",
+    "observed_at_utc": "2026-12-15T08:23:09.543871+00:00",
     "evidence_url": "https://github.com/evsayar33-oss/bist_scanner/actions/runs/49449100818",
     "repair_attempts": 2
   },
   "delivery": "SENT",
   "message_id": 3,
-  "recorded_at_utc": "2026-12-15T02:43:33.796934+00:00",
+  "recorded_at_utc": "2026-12-15T08:23:09.543871+00:00",
   "chatgpt_fallback": false
 }
