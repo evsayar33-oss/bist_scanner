@@ -1,18 +1,18 @@
 {
   "repository": "evsayar33-oss/bist_scanner",
-  "observed_at": "2026-12-14T13:02:42.017178+00:00",
+  "observed_at": "2026-12-15T08:22:55.547332+00:00",
   "metrics": {
-    "repository_bytes": 3765248,
+    "repository_bytes": 4013056,
     "cache_bytes": 0,
-    "artifact_bytes": 12034,
-    "artifact_count": 18,
+    "artifact_bytes": 12427,
+    "artifact_count": 19,
     "release_count": 7,
     "release_asset_bytes": 18649,
-    "fsi_state_bytes": 2907028,
-    "fsi_transport_bytes": 650113,
-    "fsi_receipt_bytes": 353268,
-    "fsi_receipt_count": 39,
-    "fsi_latest_bytes": 10218,
+    "fsi_state_bytes": 2970526,
+    "fsi_transport_bytes": 666203,
+    "fsi_receipt_bytes": 362780,
+    "fsi_receipt_count": 42,
+    "fsi_latest_bytes": 10536,
     "fsi_max_receipt_bytes": 126437,
     "recovery_store_largest_tree_bytes": 3,
     "recovery_store_max_file_bytes": 3
@@ -90,6 +90,7 @@
     ".github/workflows/fsi.yml": "active",
     ".github/workflows/repository_guardian.yml": "active",
     ".github/workflows/research.yml": "active",
+    ".github/workflows/resource_probe_tests.yml": "active",
     ".github/workflows/strategy_recovery.yml": "active"
   },
   "release_inventory_status": "MEASURED",
@@ -110,7 +111,7 @@
     "nominal_sweep_excludes_retries": true
   },
   "fsi_checkpoint": {
-    "commit": "03844991a9bef87f8742634704c8d5f5929059e4",
+    "commit": "c9ab67702f49583a242ba4eee1397b7e0d23fed7",
     "format": "manifest"
   },
   "operational_warning_budgets": {
@@ -130,6 +131,16 @@
     "schema": 2,
     "repository": "evsayar33-oss/bist_scanner",
     "entries": {
+      "b84b0b8720945a32c2d7b93ea05c868915729022": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "16f47e09771c9b268d4fef5f81ad5bd38e5f88a838bda46f0c5c1963fff4491e"
+      },
       "e8654b4863c90e26db2ddb2c32312569480bc954": {
         "rows": [],
         "recovery": {
@@ -310,6 +321,16 @@
         },
         "sha256": "6387cda39233fe8d00909945cc3f2878007a363bb8991befc9f6fd006945e9c1"
       },
+      "705d6d2371bc8d09c268a6b589fc160a4adc0917": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "8a95c1f3b3b840da87fd3f4466df0d8773048cfbd327ec9f7ebf3f560af2a883"
+      },
       "181cc1f74830d000be6065d15f03f163b4ec1b27": {
         "rows": [],
         "recovery": {
@@ -369,6 +390,16 @@
           "compressed_bytes": 0
         },
         "sha256": "b59cbb7747fc1ff23e73e8335db08111c28e44ad4cb6ae554df934168a3cc5d5"
+      },
+      "76d0462dec93a683bf7e03021f27a2d1eed58472": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "42219ef09cff0f6c104a98d86279377ca4da5a17aee402c1a70514cba6be4909"
       },
       "4b70641b53f483704c1f25d7f138310f8ca31a9c": {
         "rows": [],
@@ -560,6 +591,16 @@
         },
         "sha256": "321bf67de774e083ecbaa66a300cddd54247fcb7fca3c4aa00cd2ecc4218bb9f"
       },
+      "167ea70303090ccd8dc1a649599d5aadb618f27b": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "6cdce66753ae516662d662472b5d472771f50c340d38c5f1e5f0b13c56fece81"
+      },
       "4c0eb142435b18fac0e460992760f104bf065249": {
         "rows": [],
         "recovery": {
@@ -700,7 +741,7 @@
         },
         "sha256": "0d6c30201247345efec39d143bdddf5993313e055e1c1886324f0bec2639331c"
       },
-      "03844991a9bef87f8742634704c8d5f5929059e4": {
+      "c9ab67702f49583a242ba4eee1397b7e0d23fed7": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -708,9 +749,9 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "1a6d293fe05ab9e66623c657c480d1eea2c288f7752733a98f365e3c9f09b39f"
+        "sha256": "9626b515e46b902e3597fe157aa53bba1e34644a9803d56deeaa724c10cb4de9"
       },
-      "e5ec933fd112bcae864cff5434275f0b67978dd8": {
+      "f2d8068134410775afb28773113eacb3a42af13f": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -718,7 +759,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "b86e707eb8d6204ff8d56376b38c4ca6afbf77d5cae2585c7badad7f2c4509f1"
+        "sha256": "074792323a9825115e2a0cf376c337a52e59a22383369fd1c6d78831966a8807"
       },
       "adea9ced1a3e72f30dcc9e3d68ff331b6bddf81e": {
         "rows": [],
@@ -730,7 +771,7 @@
         },
         "sha256": "748c235ef865ca74746fb1120ccdecaf6e43c84553f7f3929cd4611ddc689dd8"
       },
-      "7ea53a8355e02ad30876555c133aaa164d58fb75": {
+      "c8993dbdfef8400fdd07533bc6f38dde2565ad9e": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -738,7 +779,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "943ffcf75f852082ae3f2c6bf6428cec6f4fb4e4673486b61c0aaf5f8461f6db"
+        "sha256": "9f7bfff5337a722d2cbf6de183dbfbad0da316948120f8c852c58edf21804300"
       },
       "be6b8750b2314053bfd8c0dc864a73dbc7ca55e5": {
         "rows": [],
@@ -753,10 +794,10 @@
     }
   },
   "branch_tree_scan": {
-    "fetched": 9,
-    "reused": 53,
+    "fetched": 7,
+    "reused": 59,
     "incomplete": 0,
-    "cached_heads": 62
+    "cached_heads": 66
   },
   "recovery_tree_capacity": {
     "status": "MEASURED",
@@ -780,18 +821,18 @@
     "status": "FRESH_RECEIPT",
     "source_ref": "fsi-state",
     "source_path": "latest.json",
-    "receipt_pin": "c3f93fc8f260893448058ffb6575388008dfc806",
-    "observed_at": "2026-12-14T12:28:51.120870+00:00",
-    "age_hours": 0.56,
+    "receipt_pin": "c78cafdb7cc76a933a7d352800d81fc637090b80",
+    "observed_at": "2026-12-14T22:56:39.329147+00:00",
+    "age_hours": 9.44,
     "freshness_budget_hours": 96,
     "source_counts": {
-      "discovery.cycle": 34,
-      "discovery.unique_recipes": 204,
+      "discovery.cycle": 37,
+      "discovery.unique_recipes": 222,
       "price_ever": 565,
-      "fundamental_ever": 343
+      "fundamental_ever": 349
     },
     "source_labels": {
-      "status": "PRICE_COHORT_READY",
+      "status": "PARTIAL_OR_STALE",
       "disclosure_status": "AUTHORIZED_FEED_NOT_CONFIGURED",
       "authorized_feed": "NO_AUTHORIZED_EVENTS_OBSERVED",
       "ownership_source.status": "READY"
@@ -799,7 +840,7 @@
     "source_failure": false,
     "research_effectiveness_verified": false,
     "trade_authorized": false,
-    "receipt_identity": "1d825f738539269ec68f9a712399bda4ebb90a89ee2a723ab58617b65d48a18a",
+    "receipt_identity": "7fa7dac2ed09ca5c4d018944c6d0b2fd20370342a0804c8429849d0c8912f5c1",
     "new_independent_evidence_proven": false,
     "cross_repo_trial_count_verified": false,
     "receipt_scope": [
@@ -812,20 +853,20 @@
       "discovery.cycle": 3,
       "discovery.unique_recipes": 18,
       "price_ever": 0,
-      "fundamental_ever": 28
+      "fundamental_ever": 6
     },
     "unverified_streak": 0,
     "last_verified": {
-      "receipt_pin": "c3f93fc8f260893448058ffb6575388008dfc806",
-      "observed_at": "2026-12-14T12:28:51.120870+00:00",
+      "receipt_pin": "c78cafdb7cc76a933a7d352800d81fc637090b80",
+      "observed_at": "2026-12-14T22:56:39.329147+00:00",
       "status": "FRESH_RECEIPT",
       "source_counts": {
-        "discovery.cycle": 34,
-        "discovery.unique_recipes": 204,
+        "discovery.cycle": 37,
+        "discovery.unique_recipes": 222,
         "price_ever": 565,
-        "fundamental_ever": 343
+        "fundamental_ever": 349
       },
-      "receipt_identity": "1d825f738539269ec68f9a712399bda4ebb90a89ee2a723ab58617b65d48a18a",
+      "receipt_identity": "7fa7dac2ed09ca5c4d018944c6d0b2fd20370342a0804c8429849d0c8912f5c1",
       "source_scope": [
         "evsayar33-oss/bist_scanner",
         "fsi-state",
@@ -892,78 +933,303 @@
           "recovery_store_largest_tree_bytes": 3,
           "recovery_store_max_file_bytes": 3
         }
+      },
+      {
+        "observed_at": "2026-12-15T08:22:55.547332+00:00",
+        "metrics": {
+          "repository_bytes": 4013056,
+          "cache_bytes": 0,
+          "artifact_bytes": 12427,
+          "release_asset_bytes": 18649,
+          "fsi_state_bytes": 2970526,
+          "fsi_receipt_bytes": 362780,
+          "fsi_latest_bytes": 10536,
+          "fsi_max_receipt_bytes": 126437,
+          "recovery_store_largest_tree_bytes": 3,
+          "recovery_store_max_file_bytes": 3
+        }
       }
     ],
     "forecasts": {
       "artifact_bytes": {
-        "samples": 4,
-        "intervals": 3,
-        "current_bytes": 12034,
+        "samples": 5,
+        "intervals": 4,
+        "current_bytes": 12427,
         "warning_budget_bytes": 419430400,
-        "basis": "INSUFFICIENT_HISTORY"
+        "basis": "MEASURED_DAILY_SCENARIOS",
+        "median_growth_bytes_per_day": 572,
+        "stress_growth_bytes_per_day": 3308,
+        "projected_bytes": {
+          "7": {
+            "baseline": 16429,
+            "stress": 35582
+          },
+          "30": {
+            "baseline": 29579,
+            "stress": 111662
+          },
+          "90": {
+            "baseline": 63883,
+            "stress": 310132
+          },
+          "365": {
+            "baseline": 221109,
+            "stress": 1219787
+          },
+          "1095": {
+            "baseline": 638472,
+            "stress": 3634506
+          },
+          "1825": {
+            "baseline": 1055836,
+            "stress": 6049226
+          }
+        },
+        "days_to_warning_budget": 733593.21,
+        "stress_days_to_warning_budget": 126795.31
       },
       "cache_bytes": {
-        "samples": 4,
-        "intervals": 3,
+        "samples": 5,
+        "intervals": 4,
         "current_bytes": 0,
         "warning_budget_bytes": 8589934592,
-        "basis": "INSUFFICIENT_HISTORY"
+        "basis": "MEASURED_DAILY_SCENARIOS",
+        "median_growth_bytes_per_day": 0,
+        "stress_growth_bytes_per_day": 0,
+        "projected_bytes": {
+          "7": {
+            "baseline": 0,
+            "stress": 0
+          },
+          "30": {
+            "baseline": 0,
+            "stress": 0
+          },
+          "90": {
+            "baseline": 0,
+            "stress": 0
+          },
+          "365": {
+            "baseline": 0,
+            "stress": 0
+          },
+          "1095": {
+            "baseline": 0,
+            "stress": 0
+          },
+          "1825": {
+            "baseline": 0,
+            "stress": 0
+          }
+        },
+        "days_to_warning_budget": null,
+        "stress_days_to_warning_budget": null
       },
       "fsi_latest_bytes": {
-        "samples": 4,
-        "intervals": 3,
-        "current_bytes": 10218,
+        "samples": 5,
+        "intervals": 4,
+        "current_bytes": 10536,
         "warning_budget_bytes": 12000000,
-        "basis": "INSUFFICIENT_HISTORY"
+        "basis": "MEASURED_DAILY_SCENARIOS",
+        "median_growth_bytes_per_day": 941,
+        "stress_growth_bytes_per_day": 3204,
+        "projected_bytes": {
+          "7": {
+            "baseline": 17121,
+            "stress": 32967
+          },
+          "30": {
+            "baseline": 38758,
+            "stress": 106670
+          },
+          "90": {
+            "baseline": 95202,
+            "stress": 298938
+          },
+          "365": {
+            "baseline": 353905,
+            "stress": 1180166
+          },
+          "1095": {
+            "baseline": 1040642,
+            "stress": 3519425
+          },
+          "1825": {
+            "baseline": 1727379,
+            "stress": 5858685
+          }
+        },
+        "days_to_warning_budget": 12744.77,
+        "stress_days_to_warning_budget": 3741.49
       },
       "fsi_max_receipt_bytes": {
-        "samples": 4,
-        "intervals": 3,
+        "samples": 5,
+        "intervals": 4,
         "current_bytes": 126437,
         "warning_budget_bytes": 12000000,
-        "basis": "INSUFFICIENT_HISTORY"
+        "basis": "MEASURED_DAILY_SCENARIOS",
+        "median_growth_bytes_per_day": 0,
+        "stress_growth_bytes_per_day": 0,
+        "projected_bytes": {
+          "7": {
+            "baseline": 126437,
+            "stress": 126437
+          },
+          "30": {
+            "baseline": 126437,
+            "stress": 126437
+          },
+          "90": {
+            "baseline": 126437,
+            "stress": 126437
+          },
+          "365": {
+            "baseline": 126437,
+            "stress": 126437
+          },
+          "1095": {
+            "baseline": 126437,
+            "stress": 126437
+          },
+          "1825": {
+            "baseline": 126437,
+            "stress": 126437
+          }
+        },
+        "days_to_warning_budget": null,
+        "stress_days_to_warning_budget": null
       },
       "fsi_receipt_bytes": {
-        "samples": 4,
-        "intervals": 3,
-        "current_bytes": 353268,
+        "samples": 5,
+        "intervals": 4,
+        "current_bytes": 362780,
         "warning_budget_bytes": 419430400,
-        "basis": "INSUFFICIENT_HISTORY"
+        "basis": "MEASURED_DAILY_SCENARIOS",
+        "median_growth_bytes_per_day": 19723,
+        "stress_growth_bytes_per_day": 25724,
+        "projected_bytes": {
+          "7": {
+            "baseline": 500838,
+            "stress": 542848
+          },
+          "30": {
+            "baseline": 954458,
+            "stress": 1134501
+          },
+          "90": {
+            "baseline": 2137815,
+            "stress": 2677943
+          },
+          "365": {
+            "baseline": 7561534,
+            "stress": 9752054
+          },
+          "1095": {
+            "baseline": 21959042,
+            "stress": 28530601
+          },
+          "1825": {
+            "baseline": 36356549,
+            "stress": 47309149
+          }
+        },
+        "days_to_warning_budget": 21248.08,
+        "stress_days_to_warning_budget": 16290.9
       },
       "fsi_state_bytes": {
-        "samples": 4,
-        "intervals": 3,
-        "current_bytes": 2907028,
+        "samples": 5,
+        "intervals": 4,
+        "current_bytes": 2970526,
         "warning_budget_bytes": 100663296,
-        "basis": "INSUFFICIENT_HISTORY"
+        "basis": "MEASURED_DAILY_SCENARIOS",
+        "median_growth_bytes_per_day": 134673,
+        "stress_growth_bytes_per_day": 163166,
+        "projected_bytes": {
+          "7": {
+            "baseline": 3913235,
+            "stress": 4112690
+          },
+          "30": {
+            "baseline": 7010709,
+            "stress": 7865512
+          },
+          "90": {
+            "baseline": 15091075,
+            "stress": 17655485
+          },
+          "365": {
+            "baseline": 52126084,
+            "stress": 62526195
+          },
+          "1095": {
+            "baseline": 150437200,
+            "stress": 181637532
+          },
+          "1825": {
+            "baseline": 248748316,
+            "stress": 300748869
+          }
+        },
+        "days_to_warning_budget": 725.41,
+        "stress_days_to_warning_budget": 598.73
       },
       "recovery_store_largest_tree_bytes": {
-        "samples": 2,
-        "intervals": 1,
+        "samples": 3,
+        "intervals": 2,
         "current_bytes": 3,
         "warning_budget_bytes": 67108864,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "recovery_store_max_file_bytes": {
-        "samples": 2,
-        "intervals": 1,
+        "samples": 3,
+        "intervals": 2,
         "current_bytes": 3,
         "warning_budget_bytes": 16777216,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "release_asset_bytes": {
-        "samples": 2,
-        "intervals": 1,
+        "samples": 3,
+        "intervals": 2,
         "current_bytes": 18649,
         "warning_budget_bytes": null,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "repository_bytes": {
-        "samples": 4,
-        "intervals": 3,
-        "current_bytes": 3765248,
+        "samples": 5,
+        "intervals": 4,
+        "current_bytes": 4013056,
         "warning_budget_bytes": 734003200,
-        "basis": "INSUFFICIENT_HISTORY"
+        "basis": "MEASURED_DAILY_SCENARIOS",
+        "median_growth_bytes_per_day": 440504,
+        "stress_growth_bytes_per_day": 1568382,
+        "projected_bytes": {
+          "7": {
+            "baseline": 7096583,
+            "stress": 14991728
+          },
+          "30": {
+            "baseline": 17228171,
+            "stress": 51064509
+          },
+          "90": {
+            "baseline": 43658400,
+            "stress": 145167415
+          },
+          "365": {
+            "baseline": 164796952,
+            "stress": 576472402
+          },
+          "1095": {
+            "baseline": 486364745,
+            "stress": 1721391095
+          },
+          "1825": {
+            "baseline": 807932538,
+            "stress": 2866309787
+          }
+        },
+        "days_to_warning_budget": 1657.17,
+        "stress_days_to_warning_budget": 465.44
       }
     }
   },
