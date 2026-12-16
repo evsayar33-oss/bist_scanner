@@ -1,0 +1,47 @@
+name: Ephemeral BIST benchmark field receipt
+on:
+  push:
+    branches: ['diagnostics/xu100-fields-20261216']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Record native Yahoo exact date fields
+        run: |
+          python - <<'PY'
+          import json, math
+          import yfinance as yf
+          from fsi_engine import INDEX, valid
+          def field(row,key):
+              try:
+                  v=float(row[key])
+                  return v if math.isfinite(v) else None
+              except (ValueError,TypeError,KeyError):
+                  return None
+          for adjusted in (True,False):
+              try:
+                  df=yf.Ticker(INDEX).history(start='2026-12-11',end='2026-12-16',interval='1d',
+                           auto_adjust=adjusted,actions=False,timeout=12,raise_errors=True)
+                  dates=[ts.date().isoformat() for ts in df.index]
+                  rows=[]
+                  for ts,row in df.iterrows():
+                      values=[field(row,key) for key in ('Open','High','Low','Close','Volume','Adj Close')]
+                      o,h,l,c,v,_=values
+                      rows.append(dict(session=ts.date().isoformat(),fields=values,
+                           ohlc_valid=None not in (o,h,l,c) and 0<l<=min(o,c)<=max(o,c)<=h,
+                           production_valid=valid(tuple(values[:5]))))
+                  print(json.dumps(dict(symbol=INDEX,adjusted=adjusted,dates=dates,
+                           duplicate_index=df.index.has_duplicates,duplicate_fields=df.columns.has_duplicates,rows=rows)))
+              except Exception as exc:
+                  print(json.dumps(dict(symbol=INDEX,adjusted=adjusted,error_type=type(exc).__name__)))
+          PY
