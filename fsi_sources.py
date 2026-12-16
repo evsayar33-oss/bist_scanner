@@ -39,7 +39,7 @@ def numeric(v):
     except (ValueError,TypeError,OverflowError):return None
 
 def _daily_rows(sub):
-    if sub.index.has_duplicates:return {}
+    if sub.index.has_duplicates or sub.columns.has_duplicates:return {}
     rows={}
     for ts,r in sub.iterrows():
         values=tuple(numeric(r.get(c)) for c in ("Open","High","Low","Close","Volume"))
@@ -56,10 +56,20 @@ def daily(symbols, days=850, through=None):
             else dict(zip(("start","end"), map(date.isoformat,_session_bounds(through,days)))))
     frame=yf.download(symbols,**bounds,interval="1d",auto_adjust=True,actions=False,
                       progress=False,threads=4 if len(symbols)>1 else False,timeout=12,group_by="ticker")
+    return _download_rows(frame,symbols,through)
+
+def _download_rows(frame,symbols,through=None):
+    """Flat OHLCV is attributable only to a single requested instrument."""
+    import pandas as pd
     result={}
-    for s in symbols:
-        if s not in frame.columns.get_level_values(0):continue
-        rows=_daily_rows(frame[s])
+    if frame is None or frame.empty:return result
+    if not isinstance(frame.columns,pd.MultiIndex):
+        if len(symbols)!=1:return result
+        candidates=[(symbols[0],frame)]
+    else:
+        candidates=[(s,frame[s]) for s in symbols if s in frame.columns.get_level_values(0)]
+    for s,sub in candidates:
+        rows=_daily_rows(sub)
         if through is not None:rows={d:r for d,r in rows.items() if d<=through}
         if rows:result[s]=rows
     return result
