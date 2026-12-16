@@ -36,3 +36,45 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/fsi-bench-prior" "$prior"
           git worktree add --detach "$RUNNER_TEMP/fsi-bench-current" "$head"
           python scripts/fsi_checkpoint_benchmark.py "$RUNNER_TEMP/fsi-bench-prior" "$RUNNER_TEMP/fsi-bench-current"
+
+      - name: Read-only exact-session benchmark probe
+        if: github.ref_name == 'fix/benchmark-exact-session-probe-20261216'
+        run: |
+          python - <<'PY'
+          from datetime import date, datetime, time, timedelta
+          from zoneinfo import ZoneInfo
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+          from fsi_engine import INDEX, valid
+          from fsi_sources import chart_benchmark_rows
+          import json, math
+          # Actual missing completed session from FSI receipt 49692110327.
+          # Diagnostic only: one bounded request, no persistence, no fallback after rejection.
+          session="2026-12-15"
+          tz=ZoneInfo("Europe/Istanbul")
+          day=date.fromisoformat(session)
+          q=urlencode({"period1":int(datetime.combine(day,time.min,tz).timestamp()),
+                       "period2":int(datetime.combine(day+timedelta(days=1),time.min,tz).timestamp()),
+                       "interval":"1d","includeAdjustedClose":"true","events":"div,splits"})
+          try:
+              with urlopen(Request(f"https://query1.finance.yahoo.com/v8/finance/chart/{INDEX}?{q}",headers={"User-Agent":"Mozilla/5.0","Accept":"application/json"}),timeout=10) as response:
+                  raw=response.read(32769)
+              if len(raw)>32768:raise ValueError("body limit")
+              payload=json.loads(raw); data=payload["chart"]["result"][0]; meta=data["meta"]
+              stamps=data.get("timestamp",[]); quotes=data.get("indicators",{}).get("quote",[{}])[0]
+              adjusted=data.get("indicators",{}).get("adjclose",[{}])[0].get("adjclose",[])
+              close=quotes.get("close",[])
+              ref=meta.get("regularMarketPrice")
+              stamp=meta.get("regularMarketTime")
+              out={"symbol_exact":meta.get("symbol")==INDEX,"timezone":meta.get("exchangeTimezoneName"),
+                   "granularity":meta.get("dataGranularity"),"instrument":meta.get("instrumentType"),
+                   "currency":meta.get("currency"),"bar_dates":[datetime.fromtimestamp(x,tz).isoformat() for x in stamps],
+                   "regular_market_clock":datetime.fromtimestamp(stamp,tz).isoformat() if type(stamp) is int else None,
+                   "fields_present":{k:[type(v) in (float,int) and math.isfinite(v) for v in quotes.get(k,[])] for k in ("open","high","low","close","volume")},
+                   "adjusted_present":[type(v) in (float,int) and math.isfinite(v) for v in adjusted],
+                   "close_matches_quote":len(close)==1 and type(close[0]) in (float,int) and type(ref) in (float,int) and math.isclose(close[0],ref,rel_tol=1e-6,abs_tol=1e-6),
+                   "parser_exact":valid(chart_benchmark_rows(payload,session,session).get(session))}
+              print("BENCHMARK_EXACT_PROBE",json.dumps(out,sort_keys=True))
+          except Exception as exc:
+              print("BENCHMARK_EXACT_PROBE",json.dumps({"status":"UNVERIFIED","error":type(exc).__name__,"http":getattr(exc,"code",None)}))
+          PY
