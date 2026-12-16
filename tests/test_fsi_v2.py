@@ -63,4 +63,17 @@ class V2(unittest.TestCase):
         r["price_coverage"]["core_verified"]=64
         self.assertIsNone(notification(r,state))
 
+    def test_daily_flat_frame_attribution_exact_session(self):
+        import pandas as pd
+        from fsi_sources import _download_rows
+        from fsi_engine import INDEX
+        frame=pd.DataFrame({"Open":[100.,101.],"High":[102.,103.],
+            "Low":[99.,100.],"Close":[101.,102.],"Volume":[200.,300.]},
+            index=pd.to_datetime(["2026-12-15","2026-12-16"]))
+        rows=_download_rows(frame,[INDEX],"2026-12-15")
+        self.assertEqual(rows,{INDEX:{"2026-12-15":(100.,102.,99.,101.,200.)}})
+        self.assertEqual(_download_rows(frame,[INDEX,"AKBNK.IS"]),{})
+        self.assertEqual(_download_rows(pd.concat({INDEX:frame},axis=1),[INDEX],"2026-12-15"),rows)
+        self.assertEqual(_download_rows(pd.concat([frame,frame]),[INDEX]),{})
+
 if __name__=="__main__":unittest.main()
