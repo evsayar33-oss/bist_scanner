@@ -50,4 +50,17 @@ class V2(unittest.TestCase):
         self.assertIsNone(notification(r,state))
         self.assertIsNone(notification({"status":"PRICE_COHORT_READY"},state))
 
+    def test_partial_price_diagnostics_do_not_reopen_existing_incident(self):
+        state={}
+        r={"status":"PARTIAL_OR_STALE","benchmark_ready":False,
+           "price_coverage":{"core_requested":65,"core_verified":63}}
+        self.assertIsNone(notification(r,state))
+        digest,message=notification(r,state)
+        self.assertIn("Referans endeks kapanışı doğrulanamadı",message)
+        self.assertIn("63/65",message)
+        self.assertIn("negatif araştırma sonucu değildir",message)
+        state["notice"]["sent"]=digest
+        r["price_coverage"]["core_verified"]=64
+        self.assertIsNone(notification(r,state))
+
 if __name__=="__main__":unittest.main()
