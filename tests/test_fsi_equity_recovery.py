@@ -1,6 +1,7 @@
 import copy
 from datetime import datetime
 import unittest
+from urllib.error import HTTPError
 
 from fsi_equity_recovery import SessionEquityLoader, parse_exact
 
@@ -58,3 +59,33 @@ class EquityRecoveryTests(unittest.TestCase):
         rows=loader(names)
         self.assertEqual(loader.report()["attempted"],8)
         self.assertTrue(all(D not in r for r in rows.values()))
+
+    def test_bad_symbol_payload_group_does_not_skip_healthy_equities(self):
+        names=[f"A{i:03}.IS" for i in range(16)]
+        def primary(ss,**kwargs):return {s:{P:OLD} for s in ss}
+        def retry(s,d):
+            if s in names[:8]:
+                payload=fixture()
+                del payload["chart"]["result"][0]["timestamp"]
+                return parse_exact(payload,SYMBOL,D)
+            return EXACT
+        loader=SessionEquityLoader([P,D],NOW,primary=primary,retry=retry)
+        rows=loader(names)
+        self.assertEqual(loader.report()["attempted"],16)
+        self.assertEqual(loader.report()["diagnostics"],{"INVALID_SYMBOL_RESPONSE":8})
+        self.assertTrue(all(D not in rows[s] for s in names[:8]))
+        self.assertTrue(all(rows[s][D]==EXACT for s in names[8:]))
+
+    def test_one_rate_limit_stops_further_groups_without_discarding_successes(self):
+        names=[f"A{i:03}.IS" for i in range(16)]
+        def primary(ss,**kwargs):return {s:{P:OLD} for s in ss}
+        def retry(s,d):
+            if s==names[0]:raise HTTPError("https://example.com",429,"rate limit",None,None)
+            return EXACT
+        loader=SessionEquityLoader([P,D],NOW,primary=primary,retry=retry)
+        rows=loader(names)
+        self.assertEqual(loader.report()["attempted"],8)
+        self.assertEqual(loader.report()["diagnostics"],{"HTTP_429":1,"SOURCE_COOLDOWN":1})
+        self.assertNotIn(D,rows[names[0]])
+        self.assertEqual(rows[names[1]][D],EXACT)
+        self.assertTrue(all(D not in rows[s] for s in names[8:]))

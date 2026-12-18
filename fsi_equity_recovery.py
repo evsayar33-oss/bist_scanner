@@ -6,6 +6,7 @@ import json
 from math import isclose
 import re
 from time import monotonic
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
@@ -64,6 +65,18 @@ def fetch_exact(symbol,session):
     return parse_exact(json.loads(body),symbol,session)
 
 
+def _failure(exc):
+    # A missing/malformed chart for one equity is not evidence the host is down.
+    if isinstance(exc,HTTPError):
+        return f"HTTP_{exc.code}", ("HARD_STOP" if exc.code in (401,403,429)
+                                    else "TRANSPORT" if 500<=exc.code<=599 else None)
+    if isinstance(exc,(URLError,TimeoutError,ConnectionError)):
+        return type(exc).__name__,"TRANSPORT"
+    if isinstance(exc,(KeyError,TypeError,IndexError,ValueError,OverflowError)):
+        return "INVALID_SYMBOL_RESPONSE",None
+    return type(exc).__name__,None
+
+
 class SessionEquityLoader:
     """Normal multi-day data first; one bounded retry per missing known equity."""
     def __init__(self,sessions,now,*,primary=daily,retry=fetch_exact,clock=monotonic):
@@ -102,8 +115,8 @@ class SessionEquityLoader:
         if not targets:return rows
         if self.started is None:self.started=self.clock()
         def load(symbol):
-            try:return symbol,self.retry(symbol,self.target),None
-            except Exception as exc:return symbol,None,type(exc).__name__
+            try:return symbol,self.retry(symbol,self.target),None,None
+            except Exception as exc:return (symbol,None,*_failure(exc))
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
             for i in range(0,len(targets),WORKERS):
                 if self.clock()-self.started>=TIME_BUDGET:
@@ -112,15 +125,17 @@ class SessionEquityLoader:
                     break
                 group=targets[i:i+WORKERS]
                 self.tried.update(group)
-                failed=0
-                for s,row,error in pool.map(load,group):
+                transport=0
+                hard_stop=False
+                for s,row,error,kind in pool.map(load,group):
                     if valid(row) and row[4]>0:
                         rows[s][self.target]=row
                         self.recovered[s]=row
                     else:
                         self.diagnostics[error or "MISSING_OR_UNVERIFIED"]+=1
-                        failed+=bool(error)
-                if len(group)>=4 and failed==len(group):
+                        transport+=kind=="TRANSPORT"
+                        hard_stop|=kind=="HARD_STOP"
+                if hard_stop or (len(group)>=4 and transport==len(group)):
                     self.diagnostics["SOURCE_COOLDOWN"]+=1
                     self.stopped=True
                     break
