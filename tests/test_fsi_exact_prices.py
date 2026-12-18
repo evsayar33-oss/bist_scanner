@@ -34,6 +34,15 @@ class ExactPrices(unittest.TestCase):
         self.assertFalse(self.parse(duplicate))
         self.assertNotIn(self.target,self.parse(missing))
 
+    def test_benchmark_rejects_empty_or_multiple_indicator_arrays(self):
+        for field in ("quote","adjclose"):
+            for count in (0,2):
+                with self.subTest(field=field,count=count):
+                    data=copy.deepcopy(self.data)
+                    entries=data["indicators"][field]
+                    data["indicators"][field]=entries*count
+                    self.assertEqual(self.parse(data),{})
+
     def test_benchmark_recovery_does_not_make_missing_equities_green(self):
         now=datetime.fromisoformat("2026-12-12T10:00:00+03:00")
         names=["FOO.IS","BAR.IS"]

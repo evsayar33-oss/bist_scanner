@@ -91,8 +91,11 @@ def chart_benchmark_rows(payload, start, session):
         return {}
     tz=ZoneInfo("Europe/Istanbul")
     stamps=data["timestamp"]
-    q=data["indicators"]["quote"][0]
-    adjusted=data["indicators"]["adjclose"][0]["adjclose"]
+    quote=data["indicators"]["quote"]
+    adjclose=data["indicators"]["adjclose"]
+    if len(quote)!=1 or len(adjclose)!=1:return {}
+    q=quote[0]
+    adjusted=adjclose[0]["adjclose"]
     arrays=[q[c] for c in ("open","high","low","close","volume")]+[adjusted]
     if not stamps or len(stamps)>900 or any(len(xs)!=len(stamps) for xs in arrays):return {}
     rows={};seen=set()
